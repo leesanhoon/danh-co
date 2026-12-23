@@ -15,6 +15,7 @@
   <button id="bTurn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 3v4h-4"/></svg><span>Xoay bàn</span></button>
   <button id="bMenu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
 </nav>
+<div id="veil"></div><div id="cap" role="status"><b></b><span></span></div><p id="skip">Chạm để bỏ qua</p>
 <p id="toast" role="status" aria-live="polite"></p>
 
 <main id="title" class="screen">
@@ -42,7 +43,7 @@
   <div class="rows"><button id="sFight"></button><button id="sSound"></button><button id="sLabel"></button><button data-help>Cách chơi</button></div>
   <div class="rows danger"><button id="mDraw" hidden>Xin hoà</button><button id="mResign">Chịu thua</button><button id="mHome">Về màn hình chính</button></div></div></section>
 <section id="help" class="screen" hidden><div class="card wide"><h2>Cách chơi</h2><div class="scroll">
-  <p>Chạm một quân của mình, rồi chạm chấm xanh để đi hoặc vòng đỏ để ăn. Kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to.</p>
+  <p>Lúc đang diễn cảnh đánh, chạm màn hình để tua nhanh. Chạm một quân của mình, rồi chạm chấm xanh để đi hoặc vòng đỏ để ăn. Kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to.</p>
   <dl><dt class="han">帥 將</dt><dd><b>Tướng</b> đi 1 ô ngang hoặc dọc, chỉ ở trong cung. Hai tướng không được nhìn thẳng nhau.</dd><dt class="han">仕 士</dt><dd><b>Sĩ</b> đi chéo 1 ô trong cung.</dd><dt class="han">相 象</dt><dd><b>Tượng</b> đi chéo đúng 2 ô, không qua sông. Có quân ở giữa đường chéo thì bị cản.</dd><dt class="han">傌 馬</dt><dd><b>Mã</b> đi thẳng 1 ô rồi chéo 1 ô. Có quân sát bên theo hướng đi thẳng thì bị cản.</dd><dt class="han">俥 車</dt><dd><b>Xe</b> đi ngang dọc bao xa cũng được.</dd><dt class="han">炮 砲</dt><dd><b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</dd><dt class="han">兵 卒</dt><dd><b>Tốt</b> tiến 1 ô. Qua sông rồi được đi ngang, không bao giờ lùi.</dd></dl>
   <p>Bên nào bị chiếu hết, hoặc không còn nước đi, là thua. Chiếu liên tục để lặp lại thế cờ 3 lần cũng bị xử thua.</p></div><button class="go" data-close>Đã hiểu</button></div></section>
 <section id="end" class="screen low" hidden><div class="card"><h2 id="endT"></h2><p id="endW"></p><button class="go" id="again">Đánh ván nữa</button><button class="link" id="endHome">Về màn hình chính</button></div></section>
