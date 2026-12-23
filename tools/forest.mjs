@@ -8,6 +8,7 @@ const SRC = 'assets-src/eztree/', OUT = 'game/models/canh2/';
 const LIST = [
   ['soi_0', 'Oak Medium', 35729, 7.5, 3, 1.75, 'oak', 'Bark001'], ['soi_1', 'Oak Medium', 1207, 8.4, 3, 1.75, 'oak', 'Bark001'], ['soi_2', 'Oak Small', 4411, 5.6, 2, 1.5, 'oak', 'Bark001'],
   ['tanbi_0', 'Ash Medium', 777, 8.0, 3, 1.75, 'ash', 'Bark012'], ['tanbi_1', 'Ash Small', 90210, 5.4, 2, 1.5, 'ash', 'Bark012'],
+  ['phong_do', 'Ash Medium', 2024, 7.4, 3, 1.8, 'do', 'Bark012'], ['phong_vang', 'Oak Medium', 88, 7.0, 3, 1.8, 'vang', 'Bark001'],
   ['thongr_0', 'Pine Medium', 12, 9.5, 2, 1.45, 'pine', 'Bark007'], ['thongr_1', 'Pine Medium', 5150, 8.2, 2, 1.45, 'pine', 'Bark007'], ['thongr_2', 'Pine Small', 321, 5.6, 2, 1.4, 'pine', 'Bark007'],
   ['bui_0', 'Bush 1', 5, 1.5, 2, 1.5, 'oak', 'Bark001'], ['bui_1', 'Bush 2', 9, 1.3, 2, 1.5, 'ash', 'Bark012'],
 ];

@@ -140,7 +140,7 @@ void main(){
   }
 
   // ---------- Dựng tất cả ----------
-  E.models = ['co', 'thap', 'trong', 'choi', 'leu_den', 'leu_vai', 'lua_trai', 'noi', 'hom', 'soi_0', 'soi_1', 'tanbi_0', 'tanbi_1', 'thongr_0', 'thongr_1', 'thongr_2', 'bui_0', 'periwinkle_plant_1', 'periwinkle_plant_3', 'periwinkle_plant_5', 'rock_moss_set_01_0', 'rock_moss_set_01_1', 'rock_moss_set_01_3', 'rock_moss_set_01_4', 'rock_moss_set_01_5', 'rock_face_01_0', 'rock_face_02_0', 'mountainside_0', 'namaqualand_cliff_02_0', 'fern_02_1', 'fern_02_2', 'shrub_03_0'];
+  E.models = ['co', 'thap', 'trong', 'choi', 'leu_den', 'leu_vai', 'lua_trai', 'noi', 'hom', 'soi_0', 'soi_1', 'tanbi_0', 'tanbi_1', 'thongr_0', 'thongr_1', 'thongr_2', 'phong_do', 'phong_vang', 'nha_tre', 'bui_0', 'periwinkle_plant_1', 'periwinkle_plant_3', 'periwinkle_plant_5', 'rock_moss_set_01_0', 'rock_moss_set_01_1', 'rock_moss_set_01_3', 'rock_moss_set_01_4', 'rock_moss_set_01_5', 'rock_face_01_0', 'rock_face_02_0', 'mountainside_0', 'namaqualand_cliff_02_0', 'fern_02_1', 'fern_02_2', 'shrub_03_0'];
   E.light = async function (ctx) {
     const { scene, R, opt, q } = ctx, h = await new THREE.HDRLoader().loadAsync('tex/qwantani_sunset_puresky_1k.hdr' + q), d = h.image, w = d.width, a = d.data; h.mapping = THREE.EquirectangularReflectionMapping; let best = 0, bi = 0; const f = THREE.DataUtils.fromHalfFloat, half = a instanceof Uint16Array;
     for (let i = 0; i < a.length; i += 4) { const v = half ? f(a[i]) + f(a[i + 1]) : a[i] + a[i + 1]; if (v > best) { best = v; bi = i / 4; } }
@@ -166,11 +166,18 @@ void main(){
     const camps = {}, fires = [];
     for (const s of [1, -1]) {
       const g = camps[s] = new THREE.Group(), f = (x, z, k, r = 0) => [x * s, z * s, k, r + (s > 0 ? PI : 0)]; scene.add(g);
-scatter('leu_den', [f(-17.6, 11.6, 3.1, .9), f(18, 12.4, 3.1, -.9), f(-6.5, 21.5, 3, .1), f(9, 22, 3.1, -.15)], g);
-      scatter('leu_vai', [f(-20.5, 17.5, 2.5, .6), f(21, 17.8, 2.5, -.6), f(1.5, 22.5, 2.5, 0), f(-13.5, 20.5, 2.4, .35)], g); scatter('choi', [f(-16.4, 6.6, 3.6, .4), f(17, 6.8, 3.6, -.4)], g, null, 0x7d8086);
+scatter('leu_den', [f(-17.6, 11.6, 3.1, .9), f(18, 12.4, 3.1, -.9), f(-9.5, 22.6, 3, .1), f(9, 23, 3.1, -.15)], g);
+      scatter('leu_vai', [f(-20.5, 17.5, 2.5, .6), f(21, 17.8, 2.5, -.6), f(3, 23.5, 2.5, 0), f(-15, 21, 2.4, .35)], g); scatter('choi', [f(-16.4, 6.6, 3.6, .4), f(17, 6.8, 3.6, -.4)], g, null, 0x7d8086);
       scatter('hom', [f(-15, 13.8, .62, .4), f(-15.2, 14.9, .55, 1.3), f(15.4, 14.6, .62, -.5), f(4.6, 18.8, .6, .2)], g); scatter('noi', [f(-14.6, 9.4, .9, 1), f(14.8, 9.8, .9, 2)], g); scatter('lua_trai', [f(-14.6, 9.4, .55, 0), f(14.8, 9.8, .55, 1)], g);
-      scatter('trong', [f(-10.5, 17.2, 1.25, .3), f(11, 17.2, 1.25, -.3)], g); scatter('co', [f(-13.6, 14.6, 2.5), f(13.6, 14.6, 2.5), f(-5, 18.4, 2.5), f(5, 18.4, 2.5)], g, s);
+      scatter('trong', [f(-2.2, 17, 1.25, .2), f(2.2, 17, 1.25, -.2)], g); scatter('co', [f(-13.6, 14.6, 2.5), f(13.6, 14.6, 2.5), f(-3.6, 15.4, 2.5), f(3.6, 15.4, 2.5), f(-8.4, 20.4, 2.8), f(8.4, 20.4, 2.8)], g, s);
       for (const [x, z] of [[-13.2, 4.6], [13.2, 4.6], [-13.4, 11], [13.4, 11]]) fires.push({ x: x * s, z: z * s, s });
+    }
+    // Nhà tre và đội quân xếp hàng sau lưng mỗi phe
+    for (const s of [1, -1]) {
+      const g = camps[s], f = (x, z, k, a = 0) => [x * s, z * s, k, a + (s > 0 ? PI : 0)], men = [];
+      scatter('nha_tre', [f(-19.2, 9.2, 2.3, 1.1), f(20.2, 15.2, 2.3, -1), f(-2.6, 24.5, 2.3, .1)], g, null, 0xb59a78);
+      for (const cx of [-8.4, 8.4]) for (let i = 0; i < (opt.lite ? 4 : 8); i++) for (let j = 0; j < (opt.lite ? 2 : 4); j++) men.push(f(cx + (i - (opt.lite ? 1.5 : 3.5)) * 1.02 + Math.sin(i * 7.1 + j * 3.3) * .1, 15.6 + j * 1.05 + Math.sin(i * 3.7 + j * 5.1) * .1, .96 + .05 * Math.sin(i * 5 + j), .06 * Math.sin(i * 9 + j * 4)));
+      ctx.army(men, g, s);
     }
     // Lư lửa đồng
     { const pr = [[0, 0], [.42, 0], [.36, .1], [.12, .2], [.1, .75], [.2, .85], [.5, 1.0], [.6, 1.25], [.55, 1.27], [.44, 1.08], [0, 1.02]].map(a => new THREE.Vector2(...a)), im = new THREE.InstancedMesh(new THREE.LatheGeometry(pr, 20), new THREE.MeshStandardMaterial({ color: 0x5a4326, metalness: .9, roughness: .45 }), fires.length), D = new THREE.Object3D(); fires.forEach((f, i) => { f.y = E.terrainY(f.x, f.z); D.position.set(f.x, f.y - .03, f.z); D.updateMatrix(); im.setMatrixAt(i, D.matrix); }); im.castShadow = !opt.lite; im.frustumCulled = false; scene.add(im); }
@@ -181,9 +188,9 @@ scatter('leu_den', [f(-17.6, 11.6, 3.1, .9), f(18, 12.4, 3.1, -.9), f(-6.5, 21.5
     for (let i = 0; i < (opt.lite ? 18 : 60); i++) { const a = r() * 2 * PI, d = 15 + r() * 14, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d; if ((Math.abs(x) < 13 && Math.abs(z) < 15) || E.terrainY(x, z) < E.WATER + .15) continue; if (r() < .5) shrub.push([x, z, 1.4 + r() * 1.3, r() * 7]); else pick(fern).push([x, z, .8 + r() * .7, r() * 7]); }
     [0, 1, 3, 4, 5].forEach((k, i) => scatter('rock_moss_set_01_' + k, rocks[i], all, null, 0xa79c8e)); 
     // Rừng rậm hai bên và phía xa: xanh, đỏ, vàng
-    const W = ['soi_0', 'soi_1', 'tanbi_0', 'tanbi_1', 'thongr_0', 'thongr_1', 'thongr_2'], wood = W.map(() => []), bush = [], put = [], TOP = opt.lite ? 60 : 250;
-    for (let i = 0; i < 9000 && put.length < TOP; i++) { const x = (r() - .5) * (opt.lite ? 84 : 128), z = (r() - .5) * (opt.lite ? 84 : 116), ax = Math.abs(x), az = Math.abs(z), out = Math.max((ax - 23.5) / 12, (az - 26.5) / 12), side = ax > 16 && az < 5.6; if (out < 0 && !side || Math.abs(z - bend(x)) < 3.9) continue; const gap = out > 1 ? 3.3 : 2.7; if (put.some(p => Math.hypot(p[0] - x, p[1] - z) < gap)) continue;
-      put.push([x, z]); const u = r(), pineZone = fbm(x * .05 + 7, z * .05) > .5, k = pineZone ? 4 + (r() * 3 | 0) : r() * 4 | 0; wood[k].push([x, z, (.72 + r() * .42) * (side && out < 0 ? .62 : 1), u * 7, -.08]); if (!opt.lite) bush.push([x + (r() - .5) * 3, z + (r() - .5) * 3, .7 + r() * .8, r() * 7]); }
+    const W = ['soi_0', 'soi_1', 'tanbi_0', 'tanbi_1', 'thongr_0', 'thongr_1', 'thongr_2', 'phong_do', 'phong_vang'], wood = W.map(() => []), bush = [], put = [], TOP = opt.lite ? 60 : 360;
+    for (let i = 0; i < 9000 && put.length < TOP; i++) { const near = i < 3000, x = (r() - .5) * (opt.lite ? 84 : near ? 72 : 128), z = (r() - .5) * (opt.lite ? 84 : near ? 70 : 116), ax = Math.abs(x), az = Math.abs(z), out = Math.max((ax - 18.2 - fbm(z * .16 + 3, x > 0 ? 1.5 : 8.5) * 3) / 12, (az - 24.5) / 12), side = ax > 15.2 && az < 5.6; if (out < 0 && !side || Math.abs(z - bend(x)) < 3.9) continue; const gap = out > 1 ? 3.3 : 2.7; if (put.some(p => Math.hypot(p[0] - x, p[1] - z) < gap)) continue;
+      put.push([x, z]); const u = r(), pineZone = fbm(x * .05 + 7, z * .05) > .5, warm = r() < (out < .5 ? .3 : .13), k = warm ? 7 + (r() < .45 ? 1 : 0) : pineZone ? 4 + (r() * 3 | 0) : r() * 4 | 0; wood[k].push([x, z, (.72 + r() * .42) * (side && out < 0 ? .62 : out < .25 ? .8 : 1), u * 7, -.08]); if (!opt.lite) bush.push([x + (r() - .5) * 3, z + (r() - .5) * 3, .7 + r() * .8, r() * 7]); }
     for (let i = 0; i < (opt.lite ? 9 : 130); i++) { const a = r() * 2 * PI, x = Math.cos(a) * (14 + r() * 10), z = Math.sin(a) * (15.6 + r() * 9); if (Math.abs(x) < 13 && Math.abs(z) < 15 || Math.abs(z - bend(x)) < 3.3) continue; for (let j = 0; j < 4; j++) flower[j % 2].push([x + (r() - .5) * 1.1, z + (r() - .5) * 1.1, 1.3 + r() * .8, r() * 7]); }
     W.forEach((n, i) => scatter(n, wood[i], all)); scatter('bui_0', bush.filter(b => Math.abs(b[1] - bend(b[0])) > 3), all); scatter(opt.lite ? 'periwinkle_plant_5' : 'periwinkle_plant_1', flower[0], all); scatter(opt.lite ? 'periwinkle_plant_5' : 'periwinkle_plant_3', flower[1], all);
     scatter('fern_02_1', fern[0], all, null, 0x9fc07c); scatter('fern_02_2', fern[1], all, null, 0x9fc07c); scatter('shrub_03_0', shrub, all);

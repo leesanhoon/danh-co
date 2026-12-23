@@ -10,7 +10,7 @@
   let R, scene, cam, sun, opt = {}, M = {}, pieces = new Map(), tweens = [], time = 0, water, fires = [], camps = {};
   let flat = false, view = 1, ring, lastA, lastB, checkRing, dots, caps, boardTex, labelsOn = true;
   const cine = { w: 0, on: false, k: 3, pos: new V3(), look: new V3(), p: new V3(), l: new V3(), fov: 34, hide: new Set(), fresh: true }; let slowT = 0, slowK = .12, post = null, flash, flashV = 0;
-  const orbit = { yaw: 0, pitch: .78, zoom: 1, cy: 0, cp: .78, cz: 1, cv: 0, dist: 30, shake: 0 };
+  const orbit = { yaw: 0, pitch: .66, zoom: 1, cy: 0, cp: .66, cz: 1, cv: 0, dist: 30, shake: 0 };
   const API = window.GFX = { speed: 1, G };
 
   // ---------- Tiện ích ----------
@@ -24,8 +24,8 @@
   const isRed = (h, s) => (h < 22 || h > 338) && s > .33;
   const PAINT = {
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
-    vua: { '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
-    si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 ? [4, .7, l * .68] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 ? [218, .5, l * .4] : s < .25 && l > .45 ? [220, .16, l * .5] : null },
+    vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .4 && l < .6 ? [5, .78, l * .62] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
+    si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 ? [4, .7, l * .68] : s < .25 && l > .45 ? [5, .62, l * .5] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 ? [218, .5, l * .4] : s < .25 && l > .45 ? [220, .16, l * .5] : null },
     ngua: { '-1': (h, s, l) => h < 45 || h > 338 ? [220, s * .18, l * .42] : null },
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
@@ -173,9 +173,15 @@ diffuseColor.rgb=min(diffuseColor.rgb,vec3(.30,.27,.23)); float gl=dot(diffuseCo
   }
   // Rải một mẫu tĩnh ở nhiều chỗ bằng InstancedMesh: [x, z, cỡ, xoay, chìm]
   function scatter(name, list, parent, side, tint) {
-    const src = M[name]; if (!src || !list.length) return; src.scene.updateMatrixWorld(true); const D = new THREE.Object3D(), Q = new THREE.Matrix4(), leafy = /soi|tanbi|thongr|bui|fern|shrub|periwinkle/.test(name), wood = /soi|tanbi|thongr|bui/.test(name);
+    const src = M[name]; if (!src || !list.length) return; src.scene.updateMatrixWorld(true); const D = new THREE.Object3D(), Q = new THREE.Matrix4(), leafy = /soi|tanbi|thongr|phong|bui|fern|shrub|periwinkle/.test(name), wood = /soi|tanbi|thongr|phong|bui/.test(name);
     src.scene.traverse(o => { if (!o.isMesh) return; let mt = side ? sideMat(name, side, o.material) : o.material.clone(); if (tint) mt.color.set(tint); if (/cliff|mountain/.test(name)) { mt.side = THREE.DoubleSide; mt.roughness = 1; mt.metalness = 0; mt.metalnessMap = null; mossy(mt); } if (leafy) { mt.transparent = false; mt.alphaTest = .4; mt.side = THREE.DoubleSide; mt.depthWrite = true; mt.color.multiplyScalar(mt.name === 'vo' ? .34 : .8); if (wood && mt.name === 'la') leafMat(mt); }
       const I = new THREE.InstancedMesh(o.geometry, mt, list.length); list.forEach(([x, z, k, r = 0, sink = 0], i) => { D.position.set(x, terrainY(x, z) - src.min * k - .04 + sink * Math.min(k, 1.5), z); D.scale.setScalar(k); D.rotation.set(0, r, 0); D.updateMatrix(); I.setMatrixAt(i, Q.multiplyMatrices(D.matrix, o.matrixWorld)); }); I.castShadow = !opt.lite; I.receiveShadow = true; I.frustumCulled = false; I.name = name + (o.material.name ? '/' + o.material.name : ''); parent.add(I); });
+  }
+  // Đội quân nền: đúc sẵn dáng đứng thành lưới tĩnh rồi rải, không tốn xương
+  function army(list, parent, side) {
+    const src = M.doi || M.linh, o = THREE.SkeletonUtils.clone(src.scene), mx = new THREE.AnimationMixer(o), c = src.animations.find(a => a.name === 'idle'); if (c) { mx.clipAction(c).play(); mx.setTime(.4); } o.updateMatrixWorld(true); const v = new V3(), D = new THREE.Object3D();
+    o.traverse(m => { if (!m.isSkinnedMesh) return; m.skeleton.update(); const g = m.geometry.clone(), p = g.attributes.position, q = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).toArray(q, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(q, 3)); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.deleteAttribute('tangent'); g.computeVertexNormals();
+      const mt = sideMat('linh', side, m.material).clone(); mt.emissiveIntensity = .08; const I = new THREE.InstancedMesh(g, mt, list.length), col = new THREE.Color(); list.forEach(([x, z, k, r], i) => { D.position.set(x, terrainY(x, z) - src.min * k, z); D.scale.setScalar(k); D.rotation.set(0, r, 0); D.updateMatrix(); I.setMatrixAt(i, D.matrix); I.setColorAt(i, col.setScalar(.72 + .2 * Math.abs(Math.sin(i * 12.9)))); }); I.castShadow = !opt.lite; I.receiveShadow = true; I.frustumCulled = false; I.name = 'doi quan'; parent.add(I); });
   }
   // Hậu kỳ: bóng khe (n8ao), quầng sáng, xoá phông lúc cận cảnh, chỉnh màu, khử răng cưa (postprocessing)
   function initPost() {
@@ -194,10 +200,10 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.init = async function (cv, o, onProgress) {
     opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: !(opt.lite && devicePixelRatio >= 2), powerPreference: 'high-performance' });
     R.setPixelRatio(Math.min(devicePixelRatio || 1, opt.lite ? 1.5 : 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !opt.lite; R.shadowMap.type = THREE.PCFShadowMap;
-    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, R, opt, q, G, M, scatter }; sun = await ENV.light(ctx);
-    const names = ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models;
-    let n = 0; const all = names.length + bg.length;
-    await Promise.all([...names.map(k => [k, dir + k]), ...bg.map(k => [k, 'models/canh2/' + k])].map(async ([k, u]) => { const g = await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
+    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
+    const names = ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite ? [] : [['doi', 'models/nhe/linh']];
+    let n = 0; const all = names.length + bg.length + more.length;
+    await Promise.all([...names.map(k => [k, dir + k]), ...bg.map(k => [k, 'models/canh2/' + k]), ...more].map(async ([k, u]) => { const g = await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
     if (document.fonts) await document.fonts.load('700 40px CoTuong', '帥楚').catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
     makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost();
@@ -216,7 +222,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     let lo = 8, hi = 140; for (let i = 0; i < 24; i++) { const d = (lo + hi) / 2; aim(d, 0, pitch, c); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { v.set(...p).project(c); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } if ((x1 - x0) / 2 > 1 - pad.l - pad.r || (y1 - y0) / 2 > 1 - pad.t - pad.b) lo = d; else { hi = d; orbit.oy = (y0 + y1) / 2 - (pad.b - pad.t); } }
     orbit.dist = hi; if (scene.fog) { scene.fog.near = hi + 14; scene.fog.far = hi + 105; }
   }
-  API.camera = { get: () => ({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom }), drag(dx, dy) { if (flat) return; orbit.yaw -= dx * .005; orbit.pitch = clamp(orbit.pitch + dy * .004, .32, 1.35); fit(); }, zoom(k) { orbit.zoom = clamp(orbit.zoom * k, .4, 1.25); }, reset() { orbit.yaw = 0; orbit.pitch = innerWidth < innerHeight ? 1.12 : .78; orbit.zoom = 1; fit(); }, snap() { orbit.cy = orbit.yaw; orbit.cp = flat ? 1.5708 : orbit.pitch; orbit.cz = orbit.zoom; orbit.cd = orbit.dist; orbit.co = orbit.oy; } };
+  API.camera = { get: () => ({ yaw: orbit.yaw, pitch: orbit.pitch, zoom: orbit.zoom }), drag(dx, dy) { if (flat) return; orbit.yaw -= dx * .005; orbit.pitch = clamp(orbit.pitch + dy * .004, .32, 1.35); fit(); }, zoom(k) { orbit.zoom = clamp(orbit.zoom * k, .4, 1.25); }, reset() { orbit.yaw = 0; orbit.pitch = innerWidth < innerHeight ? 1.12 : .66; orbit.zoom = 1; fit(); }, snap() { orbit.cy = orbit.yaw; orbit.cp = flat ? 1.5708 : orbit.pitch; orbit.cz = orbit.zoom; orbit.cd = orbit.dist; orbit.co = orbit.oy; } };
   API.view = s => { view = s; orbit.yaw = 0; pieces.forEach(dress); fit(); API.camera.snap(); };
   API.flat = f => { flat = f; orbit.zoom = 1; orbit.yaw = 0; pieces.forEach(dress); fit(); };
   API.labels = f => { labelsOn = f; pieces.forEach(dress); };
@@ -333,7 +339,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     orbit.shake *= Math.exp(-dt * 6); if (orbit.shake > .01) { cam.position.x += rr(orbit.shake); cam.position.y += rr(orbit.shake); }
     cam.setViewOffset(innerWidth, innerHeight, 0, -(orbit.co || 0) * (1 - cw) * innerHeight / 2, innerWidth, innerHeight);
     // trại phía sau lưng người xem che bàn cờ thì ẩn đi
-    for (const s of [1, -1]) camps[s].visible = cam.position.z * s < 16;
+    for (const s of [1, -1]) { const cz = cam.position.z * s; camps[s].visible = cz < 16 || cz > 24 && cam.position.y * 5 / (cz - 13) > 4.2; }
   };
   API.quality = () => { if (post && post.ao.enabled) { post.ao.enabled = false; return; } const k = R.getPixelRatio(); if (k > .75) { R.setPixelRatio(k * .8); API.resize(); } else if (R.shadowMap.enabled) { R.shadowMap.autoUpdate = false; } }; // máy yếu: giảm độ nét dần
   API.render = () => { if (post) post.C.render(); else R.render(scene, cam); };

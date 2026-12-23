@@ -1,0 +1,9 @@
+// node tools/seq.cjs "dev/board.html?mv=..&t=0" <thư mục> <rộng> <cao> t1,t2,.. : chụp nhiều mốc của một nước đi
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
+const {chromium}=require(os.homedir()+'/projects/seal-strike/tools/node_modules/playwright-core');
+const root=path.join(__dirname,'../game'),[url,out,w,h,ts]=process.argv.slice(2),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2'};
+const d=os.homedir()+'/.cache/ms-playwright/',find=(p,re)=>fs.readdirSync(p,{recursive:true}).map(x=>p+'/'+x).find(x=>re.test(x));
+const srv=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,b)=>{s.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});s.end(b)})}).listen(0,'127.0.0.1',async()=>{
+ const b=await chromium.launch({executablePath:find(d+'chromium-1254',/chrome-linux[^/]*\/chrome$/),args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ try{const p=await b.newPage({viewport:{width:+w||1920,height:+h||1080}});p.on('pageerror',e=>console.log('LOI',e.message));p.on('console',m=>/error|warn/.test(m.type())&&console.log(m.type(),m.text().slice(0,300)));
+ await p.goto(`http://127.0.0.1:${srv.address().port}/${url}`);await p.waitForFunction(()=>window.done,null,{timeout:400000});console.log(JSON.stringify(await p.evaluate(()=>[window.done,window.info])));fs.mkdirSync(out,{recursive:true});let c=0;for(const t of ts.split(',')){await p.evaluate(async d=>{await runs(d);GFX.render()},+t-c);c=+t;await p.screenshot({path:out+'/'+t+'.png',timeout:180000})}console.log('xong',await p.evaluate(()=>[window.xong&&xong(),window.loi]))}finally{await b.close();srv.close()}});

@@ -1,7 +1,7 @@
 # blender -b --python tools/camp.py : đồ trại lính mint.gg (CC0) -> game/models/canh2/
 import bpy, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for src, out, tris, px in [('bedouin-tent', 'leu_den', 6000, 1024), ('a-frame-canvas-tent', 'leu_vai', 4000, 1024), ('burning-campfire', 'lua_trai', 4000, 512), ('campfire-tripod-cooking-pot', 'noi', 3000, 512), ('wooden-military-crate', 'hom', 1500, 512), ('wooden-garden-bridge', 'cau', 4000, 1024)]:
+for src, out, tris, px in [('bedouin-tent', 'leu_den', 6000, 1024), ('a-frame-canvas-tent', 'leu_vai', 4000, 1024), ('burning-campfire', 'lua_trai', 4000, 512), ('campfire-tripod-cooking-pot', 'noi', 3000, 512), ('wooden-military-crate', 'hom', 1500, 512), ('wooden-garden-bridge', 'cau', 4000, 1024), ('bamboo-hut', 'nha_tre', 8000, 1024)]:
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/mint/{src}.glb')
     obs = [x for x in bpy.data.objects if x.type == 'MESH']; bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
