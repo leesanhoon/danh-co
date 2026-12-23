@@ -31,11 +31,19 @@
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
   };
-  function repaint(tex, fn) {
+  // Vùng đầu và bàn tay trên ảnh da (theo xương): trong đó giữ nguyên màu da
+  function skinMask(name, w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 3;
+    M[name].scene.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index, n = ix ? ix.count : uv.count, keep = o.skeleton.bones.map(b => /^(head|neck|hand[LR])$/.test(b.name)), at = i => ix ? ix.getX(i) : i;
+      const own = i => { let k = 0; for (let j = 0; j < 4; j++) if (keep[si.getComponent(i, j)]) k += sw.getComponent(i, j); return k > .35; };
+      for (let i = 0; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)]; if (!t.some(own)) continue; x.beginPath(); t.forEach((v, j) => x[j ? 'lineTo' : 'moveTo'](uv.getX(v) * w, uv.getY(v) * h)); x.closePath(); x.fill(); x.stroke(); } });
+    return x.getImageData(0, 0, w, h).data;
+  }
+  function repaint(tex, fn, skin) {
     const im = tex.image, k = opt.lite ? .5 : 1;
     const t = canvas(im.width * k | 0, im.height * k | 0, (c, w, h) => {
-      c.drawImage(im, 0, 0, w, h); const d = c.getImageData(0, 0, w, h), p = d.data;
-      for (let i = 0; i < p.length; i += 4) { const [a, b, l] = hsl(p[i], p[i + 1], p[i + 2]), o = fn(a, b, l); if (o) { const q = rgb(o[0], Math.min(1, o[1]), Math.min(1, o[2])); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; } }
+      c.drawImage(im, 0, 0, w, h); const d = c.getImageData(0, 0, w, h), p = d.data, mk = skin && skinMask(skin, w, h);
+      for (let i = 0; i < p.length; i += 4) { const [a, b, l] = hsl(p[i], p[i + 1], p[i + 2]), o = mk && mk[i + 3] > 100 && a > 4 && a < 48 && b > .1 && !(skin === 'vua' && a > 30 && b > .45) ? null : fn(a, b, l); if (o) { const q = rgb(o[0], Math.min(1, o[1]), Math.min(1, o[2])); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; } }
       c.putImageData(d, 0, 0);
     });
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
@@ -44,7 +52,7 @@
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
-    if (f && o.map) o.map = repaint(o.map, f);
+    if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
     if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, name); return matCache[k] = o;
   }
 
