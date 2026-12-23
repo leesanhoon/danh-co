@@ -23,6 +23,7 @@
     for (const t of [map, normalMap, arm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = aniso; } map.colorSpace = THREE.SRGBColorSpace;
     return { map, normalMap, roughnessMap: arm, aoMap: arm };
   }
+  E.pbr = pbr; E.slab = slab;
   // Đường kẻ và hoa văn trên mặt đá. Kênh đỏ: vàng khảm; kênh lục: rãnh khắc
   function carve(G, K) {
     const W = Math.round(2 * E.HX * K), H = Math.round(2 * E.HZ * K), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');

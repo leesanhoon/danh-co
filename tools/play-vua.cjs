@@ -1,0 +1,39 @@
+// node tools/play-vua.cjs [link] : chơi thật cờ vua bằng chuột trong trình duyệt. Không có link thì tự mở máy chủ tĩnh + phòng chơi ở cổng tạm.
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process'),X=require('../game/chess.js');
+const {chromium}=require(os.homedir()+'/projects/seal-strike/tools/node_modules/playwright-core');
+const root=path.join(__dirname,'../game'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'},out=path.join(__dirname,'../evidence/');
+const live=process.argv[2];let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'ĐẠT ':'SAI ',n,x)};
+const d=os.homedir()+'/.cache/ms-playwright/chromium-1254',exe=d+'/'+fs.readdirSync(d,{recursive:true}).find(x=>/chrome-linux[^/]*\/chrome$/.test(x));
+(async()=>{let srv,ws,base=live,q='';
+ if(!live){srv=http.createServer((r,s)=>{let f=decodeURIComponent(r.url.split('?')[0]);if(f==='/')f='/index.html';fs.readFile(root+f,(e,b)=>{s.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});s.end(b)})});await new Promise(r=>srv.listen(0,'127.0.0.1',r));ws=spawn(process.execPath,[path.join(__dirname,'../server/server.js'),'--port','8199'],{stdio:'inherit'});base=`http://127.0.0.1:${srv.address().port}/`;q='ws='+encodeURIComponent('ws://127.0.0.1:8199')}
+ const b=await chromium.launch({executablePath:exe,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ const errs=[],open=async(o,u)=>{const c=await b.newContext(o),p=await c.newPage();p.setDefaultTimeout(120000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>/âm thanh/.test(m.text())&&errs.push(m.text()));p.on('response',r=>r.status()>=400&&errs.push(r.status()+' '+r.url()));await p.goto(u);await p.waitForFunction(()=>game.state.ready||game.err);return p};
+ const st=p=>p.evaluate(()=>game.state),adv=async(p,s)=>p.evaluate(async s=>{for(let i=0;i<s*60;i++){game.step(1);if(i%10===0)await new Promise(r=>setTimeout(r))}},s);
+ const click=async(p,s)=>{const a=await p.evaluate(s=>game.at(s),s);await p.mouse.click(a[0],a[1])},shot=async(p,n)=>{await p.evaluate(()=>game.draw());await p.screenshot({path:out+n,timeout:180000})};
+ const go=async(p,m)=>{await click(p,(m>>6)&63);const s=await st(p);await click(p,m&63);return s};
+ const until=async(p,f,n=60)=>{for(let i=0;i<n;i++){await adv(p,1);if(f(await st(p)))return true;await p.waitForTimeout(120)}return false};
+ // bỏ qua phim mở màn bằng cách chạm màn hình như người chơi
+ const skip=async p=>{const film=await p.evaluate(()=>document.body.classList.contains('film'));if(film){const v=p.viewportSize();await p.mouse.click(v.width/2,v.height/2)}for(let i=0;i<20&&(await p.evaluate(()=>document.body.classList.contains('film')||game.state.busy));i++)await adv(p,.5);return film};
+ try{
+  const U=base+'?manual&dep&co=vua'+(q?'&'+q:''),mv=(a,b,p=0)=>a*64+b+p*4096;let p=await open({viewport:{width:1920,height:1080}},U);await adv(p,.5);await shot(p,'v1-menu.png');
+  ok('nút cờ vua đang chọn',await p.evaluate(()=>document.getElementById('gVua').classList.contains('on')&&CO==='vua'));
+  await p.click('[data-go=may]');ok('chọn bên ghi Trắng',/Trắng/.test(await p.textContent('#sides')));await p.click('#levels button:nth-child(2)');await p.click('#start');await adv(p,1);await adv(p,2);await shot(p,'v2-phim.png');ok('có phim mở màn, chạm là bỏ qua',await skip(p));
+  await click(p,52);let s=await st(p);ok('chạm tốt e2 hiện 2 ô đi',s.sel===52&&s.tg.length===2,JSON.stringify(s.tg));await shot(p,'v3-chon.png');await click(p,36);ok('máy trả lời',await until(p,s=>s.moves.length===2&&!s.busy));await shot(p,'v4-game.png');
+  await p.click('#bUndo');s=await st(p);ok('đi lại rút 2 nước',s.moves.length===0&&s.side===1);
+  await p.click('#bMenu');await p.click('#menu [data-help]');await shot(p,'v5-cachchoi.png');ok('cách chơi là của cờ vua',await p.evaluate(()=>!!document.querySelector('#help .cv').offsetHeight&&!document.querySelector('#help .ct').offsetHeight));await p.context().close();
+  const nv=async L=>{const g=await open({viewport:{width:1280,height:720}},U+'&lite');await g.click('[data-go=hai]');await adv(g,.5);await skip(g);await g.click('#bFlat');await adv(g,1);let n=0;for(const m of L){await g.evaluate(m=>{game.perform(m)},m);n++;if(!await until(g,s=>s.moves.length===n&&!s.busy,30))throw new Error('kẹt ở nước '+n)}return g};
+  {const g=await nv([mv(52,36),mv(12,28),mv(62,45),mv(1,18),mv(61,34),mv(6,21)]);await click(g,60);s=await st(g);ok('vua thấy ô nhập thành',s.tg.includes(62));await click(g,62);await until(g,s=>s.moves.length===7&&!s.busy);s=await st(g);ok('nhập thành bằng chuột',/RNBQ1RK1 b/.test(s.fen),s.fen);await g.context().close()}
+  {const g=await nv([mv(55,39),mv(14,30),mv(39,30),mv(15,23),mv(30,23),mv(8,16),mv(23,15),mv(16,24)]);await click(g,15);await click(g,6);await g.waitForSelector('#promo:not([hidden])');await shot(g,'v6-phongcap.png');ok('hỏi hoá thành quân nào, chưa đi vội',(await st(g)).moves.length===8);await g.click('#promo [data-p="4"]');await until(g,s=>s.moves.length===9&&!s.busy);s=await st(g);ok('tốt hoá mã',/^rnbqkbNr/.test(s.fen),s.fen);await g.context().close()}
+  // Ván trọn vẹn bằng nước của máy, có cảnh đánh đầy đủ
+  {const g=await open({viewport:{width:1280,height:720}},U);await g.click('[data-go=hai]');await adv(g,.5);await skip(g);let n=0,fin=null;const pos=new X.Pos(),t0=Date.now();while(!(fin=pos.result())&&n<160&&Date.now()-t0<150000){const m=X.search(pos,{depth:pos.side>0?4:1,ms:120,noise:pos.side>0?0:60}).move;pos.make(m);n++;await g.evaluate(m=>{game.perform(m)},m);if(!await until(g,s=>s.moves.length===n&&!s.busy,45))break}
+  s=await st(g);const dbg=await g.evaluate(()=>[GFX.info(),game.err]);ok(`ván ${n} nước khớp luật, số quân 3D đúng`,s.fen===pos.fen()&&dbg[0].pieces===pos.b.filter(x=>x).length&&!dbg[1],JSON.stringify([fin,dbg,s.fen]));await adv(g,2);await shot(g,'v7-late.png');await g.context().close()}
+  // Phòng: người được mời mở nhầm trang cờ tướng thì tự sang cờ vua
+  const A=await open({viewport:{width:1280,height:720}},U+'&lite');await A.click('[data-go=mang]');await A.fill('#name','Hoon');await A.click('#start');await A.waitForFunction(()=>game.state.code&&!document.getElementById('room').hidden);const code=(await st(A)).code;
+  const B=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},U.replace('&co=vua','')+'&phong='+code);await B.fill('#name','Bạn');await B.click('#start');await B.waitForFunction(()=>window.CO==='vua'&&window.game&&game.state.mode==='mang'&&document.getElementById('title').hidden,null,{timeout:90000});ok('link phòng tự chuyển sang cờ vua',true);await A.waitForFunction(()=>document.getElementById('title').hidden);await adv(A,1);await adv(B,1);await skip(A);await skip(B);
+  await go(A,mv(52,36));ok('phòng: trắng đi, đen thấy',await until(B,s=>s.moves.length===1&&!s.busy));await shot(B,'v8-phone.png');await go(B,mv(12,28));ok('phòng: đen đi, trắng thấy',await until(A,s=>s.moves.length===2&&!s.busy));
+  await B.reload();await B.waitForFunction(()=>window.game&&game.state.mode==='mang'&&game.state.moves.length===2);ok('tải lại trang vào đúng ván cũ',true);
+  // Cờ tướng vẫn là mặc định và chuyển qua lại được
+  const C=await open({viewport:{width:1280,height:720}},base+'?manual&dep&lite');ok('mặc định vẫn là cờ tướng',await C.evaluate(()=>CO==='tuong'));await C.click('#gVua');await C.waitForFunction(()=>window.CO==='vua'&&window.game&&game.state.ready);ok('bấm nút là sang cờ vua',true);
+  ok('trang không có lỗi',!errs.length&&!(await A.evaluate(()=>game.err))&&!(await B.evaluate(()=>game.err)),errs.slice(0,5).join(' | '));
+ }catch(e){bad++;console.log('HỎNG',e.message.slice(0,600),errs.slice(0,5))}finally{await b.close();srv&&srv.close();ws&&ws.kill()}
+ console.log(bad?bad+' LỖI':'TẤT CẢ ĐẠT');process.exit(bad?1:0)})();

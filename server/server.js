@@ -1,10 +1,10 @@
 // Máy chủ phòng chơi: tự kiểm luật, giữ nước đi, cho vào lại phòng bằng mã bí mật của từng người. node server/server.js --port 8108
 'use strict';
 const http = require('http'), crypto = require('crypto'), { WebSocketServer } = require('ws');
-const XQ = require('../game/xiangqi.js');
+const XQ = require('../game/xiangqi.js'), CV = require('../game/chess.js');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = +arg('port', 8108), HOST = arg('host', '127.0.0.1'), TTL = +arg('ttl', 30 * 60e3), MAX = 300;
-const GAMES = { tuong: () => new XQ.Pos() };
+const GAMES = { tuong: () => new XQ.Pos(), vua: () => new CV.Pos() };
 const rooms = new Map(), AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const code = () => { let c; do c = Array.from(crypto.randomBytes(5), b => AB[b % AB.length]).join(''); while (rooms.has(c)); return c; };
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Khách';

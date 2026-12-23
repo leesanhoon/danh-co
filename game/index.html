@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>Đánh Cờ 3D: cờ tướng chiến trường</title>
+<html lang="vi"><head><meta charset="utf-8"><title>Đánh Cờ 3D: cờ tướng và cờ vua</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2a1c12">
-<meta name="description" content="Cờ tướng 3D, quân lính tự ra trận. Đánh với máy, hai người chung máy hoặc mời bạn qua link.">
-<meta property="og:title" content="Đánh Cờ 3D"><meta property="og:description" content="Cờ tướng 3D, quân lính tự ra trận. Mời bạn vào chơi qua link."><meta property="og:url" content="https://danhco.tanninh.id.vn/"><meta property="og:image" content="https://danhco.tanninh.id.vn/img/cover.jpg">
+<meta name="description" content="Cờ tướng và cờ vua 3D, quân lính tự ra trận. Đánh với máy, hai người chung máy hoặc mời bạn qua link.">
+<meta property="og:title" content="Đánh Cờ 3D"><meta property="og:description" content="Cờ tướng và cờ vua 3D, quân lính tự ra trận. Mời bạn vào chơi qua link."><meta property="og:url" content="https://danhco.tanninh.id.vn/"><meta property="og:image" content="https://danhco.tanninh.id.vn/img/cover.jpg">
 <script>if(location.protocol==='http:'&&location.hostname==='danhco.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
-<link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts/fonts.css?v=__V__"><link rel="stylesheet" href="fonts/hanzi.css?v=__V__"><link rel="stylesheet" href="style.css?v=__V__"></head>
-<body data-v="__V__">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts/fonts.css?v=__V__"><link rel="stylesheet" href="fonts/hanzi.css?v=__V__"><link rel="stylesheet" href="fonts/covua.css?v=__V__"><link rel="stylesheet" href="style.css?v=__V__"></head>
+<body data-v="__V__"><script>window.CO=new URLSearchParams(location.search).get("co")==="vua"?"vua":"tuong";document.body.classList.toggle("vua",CO==="vua")</script>
 <canvas id="gl" aria-label="Bàn cờ tướng 3D"></canvas>
 <header id="top" hidden><div class="who" id="foe"><b></b><span class="lost"></span></div><p id="turn" role="status"></p><div class="who me" id="me"><b></b><span class="lost"></span></div></header>
 <nav id="bar" hidden aria-label="Điều khiển ván cờ">
@@ -23,7 +23,7 @@
     <h1>Đánh Cờ 3D</h1><p class="sub">Mỗi nước đi là một trận đánh.</p>
     <div id="load"><p id="loadT">Đang dàn quân</p><div class="track"><i id="loadB"></i></div></div>
     <div id="home" hidden>
-      <div class="pick" role="group" aria-label="Chọn loại cờ"><button class="on" id="gTuong"><b class="han">帥</b><span>Cờ tướng</span></button><button disabled><b>♞</b><span>Cờ vua<small>đang làm</small></span></button></div>
+      <div class="pick" role="group" aria-label="Chọn loại cờ"><button id="gTuong"><b class="han">帥</b><span>Cờ tướng</span></button><button id="gVua"><b class="cvf">♞</b><span>Cờ vua</span></button></div>
       <button class="go" data-go="may">Đánh với máy</button><button class="go alt" data-go="hai">Hai người chung máy</button><button class="go alt" data-go="mang">Mời bạn qua link</button>
       <button class="link" id="resume" hidden>Đánh tiếp ván dở</button><button class="link" data-help>Cách chơi</button>
     </div>
@@ -44,9 +44,12 @@
   <div class="rows danger"><button id="mDraw" hidden>Xin hoà</button><button id="mResign">Chịu thua</button><button id="mHome">Về màn hình chính</button></div></div></section>
 <section id="help" class="screen" hidden><div class="card wide"><h2>Cách chơi</h2><div class="scroll">
   <p>Lúc đang diễn cảnh đánh, chạm màn hình để tua nhanh. Chạm một quân của mình, rồi chạm chấm xanh để đi hoặc vòng đỏ để ăn. Kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to.</p>
-  <dl><dt class="han">帥 將</dt><dd><b>Tướng</b> đi 1 ô ngang hoặc dọc, chỉ ở trong cung. Hai tướng không được nhìn thẳng nhau.</dd><dt class="han">仕 士</dt><dd><b>Sĩ</b> đi chéo 1 ô trong cung.</dd><dt class="han">相 象</dt><dd><b>Tượng</b> đi chéo đúng 2 ô, không qua sông. Có quân ở giữa đường chéo thì bị cản.</dd><dt class="han">傌 馬</dt><dd><b>Mã</b> đi thẳng 1 ô rồi chéo 1 ô. Có quân sát bên theo hướng đi thẳng thì bị cản.</dd><dt class="han">俥 車</dt><dd><b>Xe</b> đi ngang dọc bao xa cũng được.</dd><dt class="han">炮 砲</dt><dd><b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</dd><dt class="han">兵 卒</dt><dd><b>Tốt</b> tiến 1 ô. Qua sông rồi được đi ngang, không bao giờ lùi.</dd></dl>
-  <p>Bên nào bị chiếu hết, hoặc không còn nước đi, là thua. Chiếu liên tục để lặp lại thế cờ 3 lần cũng bị xử thua.</p></div><button class="go" data-close>Đã hiểu</button></div></section>
+  <div class="ct"><dl><dt class="han">帥 將</dt><dd><b>Tướng</b> đi 1 ô ngang hoặc dọc, chỉ ở trong cung. Hai tướng không được nhìn thẳng nhau.</dd><dt class="han">仕 士</dt><dd><b>Sĩ</b> đi chéo 1 ô trong cung.</dd><dt class="han">相 象</dt><dd><b>Tượng</b> đi chéo đúng 2 ô, không qua sông. Có quân ở giữa đường chéo thì bị cản.</dd><dt class="han">傌 馬</dt><dd><b>Mã</b> đi thẳng 1 ô rồi chéo 1 ô. Có quân sát bên theo hướng đi thẳng thì bị cản.</dd><dt class="han">俥 車</dt><dd><b>Xe</b> đi ngang dọc bao xa cũng được.</dd><dt class="han">炮 砲</dt><dd><b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</dd><dt class="han">兵 卒</dt><dd><b>Tốt</b> tiến 1 ô. Qua sông rồi được đi ngang, không bao giờ lùi.</dd></dl>
+  <p>Bên nào bị chiếu hết, hoặc không còn nước đi, là thua. Chiếu liên tục để lặp lại thế cờ 3 lần cũng bị xử thua.</p></div><div class="cv"><dl><dt class="cvf">♚</dt><dd><b>Vua</b> đi 1 ô mọi hướng, không được bước vào ô đang bị đánh.</dd><dt class="cvf">♛</dt><dd><b>Hậu</b> đi thẳng hoặc chéo, bao xa cũng được.</dd><dt class="cvf">♜</dt><dd><b>Xe</b> (người đá) đi ngang dọc bao xa cũng được.</dd><dt class="cvf">♝</dt><dd><b>Tượng</b> (phù thuỷ) đi chéo bao xa cũng được.</dd><dt class="cvf">♞</dt><dd><b>Mã</b> đi hình chữ L, nhảy qua đầu quân khác.</dd><dt class="cvf">♟</dt><dd><b>Tốt</b> tiến 1 ô, nước đầu được tiến 2 ô, ăn chéo. Tới cuối bàn thì hoá thành hậu, xe, tượng hoặc mã.</dd></dl>
+  <p><b>Nhập thành:</b> vua và xe chưa đi lần nào, ở giữa trống, vua không bị chiếu và không đi qua ô bị đánh. Chạm vua rồi chạm ô cách 2 ô về phía xe.</p><p><b>Bắt tốt qua đường:</b> tốt đối thủ vừa tiến 2 ô tới sát bên tốt của bạn thì bạn được ăn chéo ra sau lưng nó, chỉ ngay nước đó.</p>
+  <p>Chiếu hết là thắng. Hết nước đi mà vua không bị chiếu thì hoà. Lặp lại thế cờ 3 lần, hoặc 50 lượt không ăn quân và không đi tốt, cũng hoà.</p></div></div><button class="go" data-close>Đã hiểu</button></div></section>
 <section id="end" class="screen low" hidden><div class="card"><h2 id="endT"></h2><p id="endW"></p><button class="go" id="again">Đánh ván nữa</button><button class="link" id="endHome">Về màn hình chính</button></div></section>
+<section id="promo" class="screen" hidden><div class="card"><h2>Phong tốt thành</h2><div class="pick"><button data-p="2"><b class="cvf">♛</b><span>Hậu</span></button><button data-p="5"><b class="cvf">♜</b><span>Xe</span></button><button data-p="3"><b class="cvf">♝</b><span>Tượng</span></button><button data-p="4"><b class="cvf">♞</b><span>Mã</span></button></div><button class="link" id="promoX">Chọn nước khác</button></div></section>
 <div id="ask" hidden><p></p><button id="askY">Đồng ý</button><button id="askN">Không</button></div>
-<script src="vendor/three.js?v=__V__"></script><script src="xiangqi.js?v=__V__"></script><script src="env.js?v=__V__"></script><script src="gfx.js?v=__V__"></script><script src="audio.js?v=__V__"></script><script src="main.js?v=__V__"></script>
+<script src="vendor/three.js?v=__V__"></script><script src="xiangqi.js?v=__V__"></script><script src="chess.js?v=__V__"></script><script src="env.js?v=__V__"></script><script src="hall.js?v=__V__"></script><script src="gfx.js?v=__V__"></script><script src="audio.js?v=__V__"></script><script src="main.js?v=__V__"></script>
 </body></html>

@@ -22,6 +22,34 @@ CFG = {
    shR=(-.175,.01,.51), elR=(-.30,.01,.23), haR=(-.40,-.05,-.0), shL=(.175,.01,.51), elL=(.30,.01,.23), haL=(.40,-.05,-.0),
    hipR=(-.10,.02,-.04), knR=(-.15,.0,-.44), anR=(-.19,.04,-.83), hipL=(.10,.02,-.04), knL=(.15,.0,-.44), anL=(.19,.04,-.83),
    weapon=None, belt=lambda v: v.x > .33 and v.z < -.14),
+ # ---- Cờ vua: tượng đá. cut: bỏ đế tròn dưới độ cao này; mirror: lật gương để vũ khí nằm tay phải
+ 'cv_tot': dict(src='medieval-town-guard', hold=True, cut=-.868, feet=(-.80, ((-.18,-.03),(.18,-.03)), .19),
+   hips=(0,.03,-.03), chest=(0,.03,.28), neck=(0,.02,.50), head=(0,.0,.57), top=(0,.0,.84),
+   shR=(-.20,.03,.43), elR=(-.27,.0,.22), haR=(-.33,-.36,.27), shL=(.20,.03,.43), elL=(.28,.03,.16), haL=(.34,.01,-.06),
+   hipR=(-.11,.03,-.10), knR=(-.15,.02,-.48), anR=(-.17,.05,-.80), hipL=(.11,.03,-.10), knL=(.15,.02,-.48), anL=(.17,.05,-.80),
+   weapon=lambda v: v.x < -.27 and v.y < -.23 and v.z > -.80),
+ 'cv_xe': dict(src='stone-golem', hold=False,
+   hips=(0,.02,.0), chest=(0,.02,.32), neck=(0,-.08,.56), head=(0,-.18,.62), top=(0,-.22,.90),
+   shR=(-.48,.05,.56), elR=(-.62,.05,.24), haR=(-.74,.0,-.20), shL=(.48,.05,.56), elL=(.62,.05,.24), haL=(.74,.0,-.20),
+   hipR=(-.20,.02,-.10), knR=(-.27,.0,-.46), anR=(-.32,.03,-.76), hipL=(.20,.02,-.10), knL=(.27,.0,-.46), anL=(.32,.03,-.76),
+   weapon=None),
+ 'cv_tuong': dict(src='old-wizard-with-staff', hold=True, cut=-.848, feet=(-.77, ((0,0),(-.14,0),(.14,0),(0,.12),(0,-.12)), .2), mirror=True,
+   hips=(0,.03,.0), chest=(0,.03,.26), neck=(0,.0,.48), head=(0,-.02,.56), top=(0,.05,.93),
+   shR=(-.19,.03,.42), elR=(-.29,-.03,.20), haR=(-.33,-.31,.28), shL=(.19,.03,.42), elL=(.29,.03,.14), haL=(.33,-.06,-.12),
+   hipR=(-.10,.02,-.08), knR=(-.12,.0,-.46), anR=(-.13,.03,-.80), hipL=(.10,.02,-.08), knL=(.12,.0,-.46), anL=(.13,.03,-.80),
+   weapon=lambda v: v.x < -.24 and v.y < -.215 and (v.z > -.1 or v.x < -.285 and v.y < -.265),
+   belt=lambda v: v.z < -.02 and not (v.x > .24 and v.z > -.24 and v.y < .06)),
+ 'cv_hau': dict(src='medieval-queen-character', hold=True,
+   hips=(0,-.20,.0), chest=(0,-.20,.30), neck=(0,-.20,.56), head=(0,-.20,.64), top=(0,-.18,.94),
+   shR=(-.17,-.18,.50), elR=(-.29,-.24,.26), haR=(-.43,-.55,.29), shL=(.17,-.18,.50), elL=(.29,-.18,.20), haL=(.35,-.25,-.03),
+   hipR=(-.10,-.20,-.08), knR=(-.12,-.22,-.46), anR=(-.13,-.20,-.84), hipL=(.10,-.20,-.08), knL=(.12,-.22,-.46), anL=(.13,-.20,-.84),
+   weapon=lambda v: v.x < -.29 and v.y < -.33 and v.z > -.46,
+   belt=lambda v: (v.z < 0 or v.y > .02 and v.z < .1) and not (v.x > .27 and v.y < -.10 and v.z > -.16)),
+ 'cv_vua': dict(src='medieval-king-character', hold=True,
+   hips=(0,.0,.0), chest=(0,.0,.28), neck=(0,.0,.52), head=(0,-.03,.60), top=(0,.0,.94),
+   shR=(-.24,.03,.44), elR=(-.33,-.02,.22), haR=(-.40,-.30,.28), shL=(.24,.03,.44), elL=(.38,.03,.22), haL=(.42,.0,-.06),
+   hipR=(-.11,.02,-.08), knR=(-.14,.0,-.48), anR=(-.16,.04,-.84), hipL=(.11,.02,-.08), knL=(.14,.0,-.48), anL=(.16,.04,-.84),
+   weapon=lambda v: v.x < -.29 and v.y < -.24),
 }
 BONES = [('hips','hips','chest',None),('chest','chest','neck','hips'),('neck','neck','head','chest'),('head','head','top','neck')]
 for s in 'RL': BONES += [('arm'+s,'sh'+s,'el'+s,'chest'),('fore'+s,'el'+s,'ha'+s,'arm'+s),('hand'+s,'ha'+s,None,'fore'+s),
@@ -47,15 +75,25 @@ def build(name):
     mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if c.get('mirror'):
+        for v in ob.data.vertices: v.co.x *= -1
+        ob.data.flip_normals()
     # Hàn các đỉnh trùng ở đường nối UV, nếu không áo giáp rách khi cử động
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
+    if c.get('cut'):
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, c['cut']), plane_no=(0, 0, 1), clear_inner=True)
+        if c.get('feet'): # mảnh đế còn sót quanh bàn chân
+            bad = [v for v in bm.verts if v.co.z < c['feet'][0] and min(math.hypot(v.co.x - x, v.co.y - y) for x, y in c['feet'][1]) > c['feet'][2]]
+            bmesh.ops.delete(bm, geom=bad, context='VERTS')
+        bm.to_mesh(ob.data); bm.free()
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth()
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     want = 2600 if LITE else 15000
     if n > want:
         m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = want / n; bpy.ops.object.modifier_apply(modifier='d')
-    J = {k: Vector(v) for k, v in c.items() if isinstance(v, tuple)}
+    J = {k: Vector(v) for k, v in c.items() if isinstance(v, tuple) and k != 'feet'}
     ad = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name, ad); sc.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT'); segs = {}
     for b, h, t, par in BONES:

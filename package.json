@@ -1,1 +1,1 @@
-{"name":"danh-co","private":true,"scripts":{"start":"node server/server.js","test":"node tools/xiangqi-test.cjs nhanh && node tools/play.cjs"},"dependencies":{"ws":"^8.18.0"}}
+{"name":"danh-co","private":true,"scripts":{"start":"node server/server.js","test":"node tools/xiangqi-test.cjs nhanh && node tools/chess-test.cjs nhanh && node tools/play.cjs && node tools/play-vua.cjs"},"dependencies":{"ws":"^8.18.0"}}

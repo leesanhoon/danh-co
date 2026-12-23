@@ -14,16 +14,26 @@ CFG = {
    neck=((0,-.22,.22),(0,-.40,.25)), head=((0,-.40,.25),(0,-.66,.12)), tail=None, trunk=[(-.66,.08),(-.68,-.18),(-.67,-.42),(-.55,-.72)],
    F=(.20,[(-.10,-.05),(-.06,-.42),(-.05,-.72),(-.09,-.90)]), B=(.20,[(.66,-.05),(.66,-.42),(.70,-.72),(.66,-.90)]), legtop=-.25,
    headlim=lambda p: p.y < -.30, taillim=None),
+ # Cờ vua: kỵ sĩ liền ngựa. rider = thân người, lance = tay phải và giáo
+ 'cv_ma': dict(src='knight-on-horseback', tris=9000, cut=-.895, body=((0,.42,.0),(0,-.22,.0)),
+   neck=((0,-.26,.05),(0,-.48,.26)), head=((0,-.48,.28),(0,-.74,.10)), tail=((0,.45,-.08),(0,.76,-.20)), trunk=None,
+   F=(.09,[(-.25,-.12),(-.25,-.45),(-.27,-.72),(-.33,-.86)]), B=(.09,[(.30,-.12),(.30,-.45),(.37,-.72),(.32,-.86)]), legtop=-.34,
+   headlim=lambda p: p.y < -.30 and p.z > .02, taillim=lambda p: p.y > .47 and p.z > -.30,
+   lance=lambda p: p.x < -.115 and p.y < .0 and p.z > .06 or p.x < -.12 and abs(p.y + .11) < .05 and p.z > -.45 and p.x < -.145 and p.z > .02,
+   rider=lambda p: p.z > .12 and -.19 < p.y < .28),
 }
 def seg(p, a, b):
     d = b - a; t = max(0, min(1, (p - a).dot(d) / d.length_squared)); return (p - a - d * t).length
-def load(src, tris):
+def load(src, tris, cut=None):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS
     bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/mint/{src}.glb')
     ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]; mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
+    if cut:
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cut), plane_no=(0, 0, 1), clear_inner=True); bm.to_mesh(ob.data); bm.free()
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
     tris = 2600 if LITE else 15000
@@ -69,7 +79,7 @@ def out(name, rig, ob):
     print('XONG', name, os.path.getsize(f'{ROOT}/{OUT}/{name}.glb') // 1024, 'KB')
 def ease(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
 def beast(name):
-    c = CFG[name]; ob = load(c['src'], c['tris']); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
+    c = CFG[name]; ob = load(c['src'], c['tris'], c.get('cut')); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
         ('neck', V(c['neck'][0]), V(c['neck'][1]), 'body'), ('head', V(c['head'][0]), V(c['head'][1]), 'neck')]
     for e in 'FB':
         x, P = c[e]
@@ -77,6 +87,7 @@ def beast(name):
             pts = [V((x * sg, y, z)) for y, z in P]
             for i, k in enumerate(('up', 'lo', 'ft')): bones.append((k + e + s, pts[i], pts[i + 1], 'body' if i == 0 else ('up', 'lo')[i - 1] + e + s))
     if c['tail']: bones.append(('tail', V(c['tail'][0]), V(c['tail'][1]), 'body'))
+    if c.get('rider'): bones += [('rider', V((0, .03, .08)), V((0, .0, .45)), 'body'), ('lance', V((-.14, -.09, .14)), V((-.14, -.09, .5)), 'rider')]
     if c['trunk']:
         P = [V((0, y, z)) for y, z in c['trunk']]
         for i in range(3): bones.append((f't{i}', P[i], P[i + 1], 'head' if i == 0 else f't{i-1}'))
@@ -84,6 +95,7 @@ def beast(name):
     ym = (c['F'][1][0][0] + c['B'][1][0][0]) / 2
     for v in ob.data.vertices:
         p = v.co; w = {}
+        if c.get('rider') and (c['lance'](p) or c['rider'](p)): W.append({'lance' if c['lance'](p) else 'rider': 1}); continue
         if c['taillim'] and c['taillim'](p): W.append({'tail': 1}); continue
         if c['headlim'](p):
             for b in ['neck', 'head'] + (['t0', 't1', 't2'] if c['trunk'] and abs(p.x) < .10 and p.y < (-.40 if p.z < -.5 else -.5) and p.z < .06 and not (p.z < -.33 and p.y < -.71) else []): w[b] = 1 / max(seg(p, *sg[b]), .02) ** 5
@@ -91,7 +103,7 @@ def beast(name):
         elif p.z < c['legtop']:
             e, s = ('F' if p.y < ym else 'B'), ('R' if p.x < 0 else 'L')
             for k in ('up', 'lo', 'ft'): w[k + e + s] = 1 / max(seg(p, *sg[k + e + s]), .02) ** 5
-            if name == 'voi' and abs(p.x) > .30 or p.z > c['legtop'] - .06 or (name == 'voi' and .08 < p.y < .50) or (name == 'ngua' and -.04 < p.y < .54): w = {'body': 1}
+            if name == 'voi' and abs(p.x) > .30 or p.z > c['legtop'] - .06 or (name == 'voi' and .08 < p.y < .50) or (name == 'ngua' and -.04 < p.y < .54) or (name == 'cv_ma' and (-.05 < p.y < .09 or p.z > -.40)): w = {'body': 1}
         else: w['body'] = 1
         t = sum(w.values()); W.append({k: x / t for k, x in w.items() if x / t > .01})
     nb = [[] for _ in W]
@@ -121,10 +133,14 @@ def beast(name):
         r = ease(u / .4) * (1 - ease((u - .5) / .2)); a = .42 * r if not big else .26 * r
         d = {'body': (a, 0, (0, .05 * r, .24 * r if not big else .13 * r)), 'neck': (.15 * r,), 'head': (.1 * r,)}
         for s, k in (('L', 1), ('R', .7)): d.update({'upF' + s: (.9 * r * k,), 'loF' + s: (-1.3 * r * k,), 'upB' + s: (-a,), 'loB' + s: (0,)})
+        if c.get('rider'): j = ease(u / .3) * (1 - ease((u - .75) / .25)); d.update(lance=(-1.75 * j,), rider=(-.25 * j,))
         if big: d.update({'t0': (.9 * r,), 't1': (.7 * r,), 't2': (.5 * r,)})
         return d
     clip(rig, 'attack', 1.4, attack, 28)
     clip(rig, 'hit', .5, lambda u: {'body': (-.08 * S(PI * u),), 'neck': (.35 * S(PI * u),), 'head': (.2 * S(PI * u),)}, 10)
+    if c.get('rider'): # phi nước đại với giáo hạ ngang
+        run = gait({'FL': 0, 'FR': .12, 'BL': .5, 'BR': .62}, .55, .9, .05, .07)
+        clip(rig, 'charge', .56, lambda u: dict(run(u), lance=(-1.42,), rider=(-.22,)))
     fall = .62 if big else .70
     def die(u):  # khuỵu rồi ngã nghiêng
         k, r = ease(u / .35), ease((u - .25) / .45); d = {'root': (0, 1.45 * r, (0, 0, -(.18 * k * (1 - r) + fall * r))), 'neck': (-.2 * k,), 'head': (-.2 * k,)}
