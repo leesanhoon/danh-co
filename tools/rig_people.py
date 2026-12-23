@@ -1,6 +1,7 @@
 # blender -b --python tools/rig_people.py -- <ten|all> : gắn xương + chuyển động tác Quaternius sang mẫu mint.gg, xuất game/models/<ten>.glb
 import bpy, sys, os, math
 from mathutils import Vector, Matrix, Quaternion
+LITE = bool(os.environ.get('LITE')); OUT = 'game/models/nhe' if LITE else 'game/models'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UAL = ROOT + '/assets-src/ual/glTF/AnimationLibrary_Godot_Standard.gltf'
 # Khớp theo toạ độ Blender: x ngang (phải của nhân vật = x âm), y trước = âm, z cao. weapon: hộp chứa vũ khí cứng theo tay phải.
@@ -50,8 +51,9 @@ def build(name):
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth()
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-    if n > c['tris']:
-        m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = c['tris'] / n; bpy.ops.object.modifier_apply(modifier='d')
+    want = 2600 if LITE else c['tris']
+    if n > want:
+        m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = want / n; bpy.ops.object.modifier_apply(modifier='d')
     J = {k: Vector(v) for k, v in c.items() if isinstance(v, tuple)}
     ad = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name, ad); sc.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT'); segs = {}
@@ -145,11 +147,11 @@ def build(name):
     for a in list(bpy.data.actions):
         if a.name not in [x[0] for x in CLIPS]: bpy.data.actions.remove(a)
     for im in bpy.data.images:
-        if im.size[0] > 1024: im.scale(1024, 1024)
+        if im.size[0] > (512 if LITE else 1024): im.scale(*[512 if LITE else 1024] * 2)
     bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); ob.select_set(True)
-    os.makedirs(ROOT + '/game/models', exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/game/models/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
+    os.makedirs(f'{ROOT}/{OUT}', exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/{OUT}/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
         export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
-    print('XONG', name, os.path.getsize(f'{ROOT}/game/models/{name}.glb') // 1024, 'KB')
+    print('XONG', name, os.path.getsize(f'{ROOT}/{OUT}/{name}.glb') // 1024, 'KB')
 w = sys.argv[sys.argv.index('--') + 1:]
 for n in (CFG if w == ['all'] else w): build(n)

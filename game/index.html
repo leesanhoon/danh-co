@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Đánh Cờ 3D: cờ tướng chiến trường</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2a1c12">
+<meta name="description" content="Cờ tướng 3D, quân lính tự ra trận. Đánh với máy, hai người chung máy hoặc mời bạn qua link.">
+<meta property="og:title" content="Đánh Cờ 3D"><meta property="og:description" content="Cờ tướng 3D, quân lính tự ra trận. Mời bạn vào chơi qua link."><meta property="og:url" content="https://danhco.tanninh.id.vn/"><meta property="og:image" content="https://danhco.tanninh.id.vn/img/cover.jpg">
+<script>if(location.protocol==='http:'&&location.hostname==='danhco.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts/fonts.css?v=__V__"><link rel="stylesheet" href="fonts/hanzi.css?v=__V__"><link rel="stylesheet" href="style.css?v=__V__"></head>
+<body data-v="__V__">
+<canvas id="gl" aria-label="Bàn cờ tướng 3D"></canvas>
+<header id="top" hidden><div class="who" id="foe"><b></b><span class="lost"></span></div><p id="turn" role="status"></p><div class="who me" id="me"><b></b><span class="lost"></span></div></header>
+<nav id="bar" hidden aria-label="Điều khiển ván cờ">
+  <button id="bUndo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg><span>Đi lại</span></button>
+  <button id="bFlat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><span>Bàn phẳng</span></button>
+  <button id="bFight"><svg viewBox="0 0 24 24"><path d="m4 4 12 12M20 4 8 16M5 19l3-3M19 19l-3-3"/></svg><span>Cảnh đánh</span></button>
+  <button id="bTurn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 3v4h-4"/></svg><span>Xoay bàn</span></button>
+  <button id="bMenu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+</nav>
+<p id="toast" role="status" aria-live="polite"></p>
+
+<main id="title" class="screen">
+  <div class="card">
+    <h1>Đánh Cờ 3D</h1><p class="sub">Mỗi nước đi là một trận đánh.</p>
+    <div id="load"><p id="loadT">Đang dàn quân</p><div class="track"><i id="loadB"></i></div></div>
+    <div id="home" hidden>
+      <div class="pick" role="group" aria-label="Chọn loại cờ"><button class="on" id="gTuong"><b class="han">帥</b><span>Cờ tướng</span></button><button disabled><b>♞</b><span>Cờ vua<small>đang làm</small></span></button></div>
+      <button class="go" data-go="may">Đánh với máy</button><button class="go alt" data-go="hai">Hai người chung máy</button><button class="go alt" data-go="mang">Mời bạn qua link</button>
+      <button class="link" id="resume" hidden>Đánh tiếp ván dở</button><button class="link" data-help>Cách chơi</button>
+    </div>
+    <div id="setup" hidden>
+      <h2 id="setT">Đánh với máy</h2>
+      <fieldset id="fLevel"><legend>Máy giỏi cỡ nào</legend><div class="opts" id="levels"></div></fieldset>
+      <fieldset id="fSide"><legend>Bạn cầm quân</legend><div class="opts" id="sides"><button data-s="1">Đỏ, đi trước</button><button data-s="-1">Đen, đi sau</button></div></fieldset>
+      <label id="fName">Tên của bạn<input id="name" maxlength="16" autocomplete="nickname" placeholder="Khách"></label>
+      <button class="go" id="start">Vào trận</button><button class="link" id="back">Quay lại</button>
+    </div>
+    <div id="room" hidden><h2>Phòng của bạn</h2><p>Gửi link này cho bạn. Bạn ấy mở ra là vào trận.</p><output id="rCode"></output><button class="go" id="share">Gửi link</button><button class="link" id="rLeave">Đóng phòng</button></div>
+  </div>
+</main>
+
+<section id="menu" class="screen" hidden><div class="card"><h2>Tạm dừng</h2>
+  <button class="go" data-close>Đánh tiếp</button>
+  <div class="rows"><button id="sFight"></button><button id="sSound"></button><button id="sLabel"></button><button data-help>Cách chơi</button></div>
+  <div class="rows danger"><button id="mDraw" hidden>Xin hoà</button><button id="mResign">Chịu thua</button><button id="mHome">Về màn hình chính</button></div></div></section>
+<section id="help" class="screen" hidden><div class="card wide"><h2>Cách chơi</h2><div class="scroll">
+  <p>Chạm một quân của mình, rồi chạm chấm xanh để đi hoặc vòng đỏ để ăn. Kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to.</p>
+  <dl><dt class="han">帥 將</dt><dd><b>Tướng</b> đi 1 ô ngang hoặc dọc, chỉ ở trong cung. Hai tướng không được nhìn thẳng nhau.</dd><dt class="han">仕 士</dt><dd><b>Sĩ</b> đi chéo 1 ô trong cung.</dd><dt class="han">相 象</dt><dd><b>Tượng</b> đi chéo đúng 2 ô, không qua sông. Có quân ở giữa đường chéo thì bị cản.</dd><dt class="han">傌 馬</dt><dd><b>Mã</b> đi thẳng 1 ô rồi chéo 1 ô. Có quân sát bên theo hướng đi thẳng thì bị cản.</dd><dt class="han">俥 車</dt><dd><b>Xe</b> đi ngang dọc bao xa cũng được.</dd><dt class="han">炮 砲</dt><dd><b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</dd><dt class="han">兵 卒</dt><dd><b>Tốt</b> tiến 1 ô. Qua sông rồi được đi ngang, không bao giờ lùi.</dd></dl>
+  <p>Bên nào bị chiếu hết, hoặc không còn nước đi, là thua. Chiếu liên tục để lặp lại thế cờ 3 lần cũng bị xử thua.</p></div><button class="go" data-close>Đã hiểu</button></div></section>
+<section id="end" class="screen low" hidden><div class="card"><h2 id="endT"></h2><p id="endW"></p><button class="go" id="again">Đánh ván nữa</button><button class="link" id="endHome">Về màn hình chính</button></div></section>
+<div id="ask" hidden><p></p><button id="askY">Đồng ý</button><button id="askN">Không</button></div>
+<script src="vendor/three.js?v=__V__"></script><script src="xiangqi.js?v=__V__"></script><script src="gfx.js?v=__V__"></script><script src="audio.js?v=__V__"></script><script src="main.js?v=__V__"></script>
+</body></html>

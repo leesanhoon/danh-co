@@ -1,6 +1,7 @@
 # blender -b --python tools/rig_beasts.py -- <ngua|voi|xe|phao|all> : gắn xương + động tác tự viết, xuất game/models/<ten>.glb
 import bpy, sys, os, math
 from mathutils import Vector, Matrix, Quaternion
+LITE = bool(os.environ.get('LITE')); OUT = 'game/models/nhe' if LITE else 'game/models'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FPS = 24
 S, C, PI = math.sin, math.cos, math.pi
 # Đầu quay về y âm. leg: (x, [(y,z) hông/vai, gối, cổ chân, bàn chân])
@@ -25,6 +26,7 @@ def load(src, tris):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
+    if LITE: tris = 2600
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     if n > tris: m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = tris / n; bpy.ops.object.modifier_apply(modifier='d')
     return ob
@@ -59,12 +61,12 @@ def clip(rig, name, dur, fn, n=16):
     rig.animation_data.action = None
 def out(name, rig, ob):
     for im in bpy.data.images:
-        if im.size[0] > 1024: im.scale(1024, 1024)
+        if im.size[0] > (512 if LITE else 1024): im.scale(*[512 if LITE else 1024] * 2)
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
     if rig: rig.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/game/models/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
+    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/{OUT}/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
         export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
-    print('XONG', name, os.path.getsize(f'{ROOT}/game/models/{name}.glb') // 1024, 'KB')
+    print('XONG', name, os.path.getsize(f'{ROOT}/{OUT}/{name}.glb') // 1024, 'KB')
 def ease(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
 def beast(name):
     c = CFG[name]; ob = load(c['src'], c['tris']); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),

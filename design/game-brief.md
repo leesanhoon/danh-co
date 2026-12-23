@@ -31,5 +31,5 @@ Người xem chê: khó tập trung, cảnh đánh làm ngắt mạch suy nghĩ.
 
 ## Nguồn mẫu 3D
 - mint.gg (trang ghi CC0): nhân vật, voi, ngựa, xe, pháo, nhà cửa.
-- 3dassets.dev, gói Imperial China Palace and Garden: cảnh nền; phải kiểm giấy phép trước khi đăng.
+- 3dassets.dev, gói Imperial China Palace and Garden: cảnh nền (CC0 1.0, đã xem trang giấy phép 23/12/2026).
 - Quaternius Universal Animation Library (CC0): động tác người.

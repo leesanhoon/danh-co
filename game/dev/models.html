@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#9aa7ad;font:14px sans-serif"><script src="../vendor/three.js"></script><script>
+// ?m=a,b,c&d=models/canh : xếp lưới các mẫu tĩnh, mỗi mẫu co về cùng cỡ, ghi kích thước thật
+const q=new URLSearchParams(location.search),M=q.get('m').split(','),D=q.get('d')||'models/canh',cols=+(q.get('cols')||6),rows=Math.ceil(M.length/cols);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x9aa7ad);s.add(new THREE.HemisphereLight(0xffffff,0x777766,2.2));const l=new THREE.DirectionalLight(0xffffff,2.5);l.position.set(3,6,5);s.add(l);
+const S=1.5,a=innerWidth/innerHeight,H=Math.max(rows*S,cols*S/a),cam=new THREE.OrthographicCamera(-H*a/2,H*a/2,H/2,-H/2,-50,100);cam.position.set((cols-1)*S/2,-(rows-1)*S/2,20);
+(async()=>{const L=new THREE.GLTFLoader();window.info=[];for(let i=0;i<M.length;i++){let g;try{g=await L.loadAsync('../'+D+'/'+M[i]+'.glb')}catch(e){info.push([M[i],'LOI '+e.message]);continue}
+const o=g.scene,b=new THREE.Box3().setFromObject(o),z=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());o.position.sub(c);const p=new THREE.Group();p.add(o);p.scale.setScalar(1/Math.max(z.x,z.y,z.z));p.rotation.set(.35,.6,0);p.position.set((i%cols)*S,-Math.floor(i/cols)*S,0);s.add(p);info.push([M[i],...z.toArray().map(x=>+x.toFixed(2)),'day',+b.min.y.toFixed(2)]);
+const t=document.createElement('div');t.textContent=M[i];const v=p.position.clone();v.y-=.62;v.project(cam);t.style.cssText=`position:fixed;left:${(v.x+1)/2*innerWidth-90}px;top:${(1-v.y)/2*innerHeight}px;width:180px;text-align:center`;document.body.append(t)}
+r.render(s,cam);window.done=1})().catch(e=>{window.done='LOI '+e})
+</script>
