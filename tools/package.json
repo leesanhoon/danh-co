@@ -1,0 +1,1 @@
+{ "private": true, "description": "Chỉ để đóng gói game/vendor/three.js", "dependencies": { "three": "0.186.1", "postprocessing": "6.39.6", "n8ao": "2.1.2", "esbuild": "^0.25.0" } }

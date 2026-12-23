@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><base href="../"><style>body{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas id="gl"></canvas><script src="vendor/three.js"></script><script>
+// ?m=ten1,ten2 : xem mẫu cảnh nền cạnh nhau, cùng cỡ
+(async()=>{const q=new URLSearchParams(location.search),R=new THREE.WebGLRenderer({canvas:gl,antialias:true});R.setSize(innerWidth,innerHeight,false);R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;const s=new THREE.Scene();s.background=new THREE.Color(0x8d9aa5);
+const h=await new THREE.HDRLoader().loadAsync('tex/qwantani_sunset_puresky_1k.hdr');h.mapping=THREE.EquirectangularReflectionMapping;s.environment=h;const d=new THREE.DirectionalLight(0xffd9a8,3);d.position.set(-4,6,5);s.add(d);
+const L=new THREE.GLTFLoader(),n=q.get('m').split(','),c=Math.ceil(Math.sqrt(n.length*1.8)),rows=Math.ceil(n.length/c);
+for(let i=0;i<n.length;i++){const g=(await L.loadAsync('models/'+n[i]+'.glb')).scene,b=new THREE.Box3().setFromObject(g),z=b.getSize(new THREE.Vector3()),k=2/Math.max(z.x,z.y,z.z),m=b.getCenter(new THREE.Vector3());g.traverse(o=>{if(o.isMesh){const t=o.material;if(t.transparent||t.alphaTest){t.transparent=false;t.alphaTest=.4;t.side=2}}});g.scale.setScalar(k);g.position.set((i%c-(c-1)/2)*2.3-m.x*k,((rows-1)/2-(i/c|0))*2.3-m.y*k,-m.z*k);s.add(g)}
+const cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,100);cam.position.set(0,1.5,Math.max(rows*2.5,c*2.4/cam.aspect)/2/Math.tan(.262)+1);cam.lookAt(0,0,0);R.render(s,cam);window.done=1})().catch(e=>window.done='LOI '+e.stack)
+</script>

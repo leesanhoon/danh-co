@@ -1,10 +1,11 @@
-<!doctype html><meta charset="utf-8"><base href="../"><link rel="stylesheet" href="fonts/hanzi.css"><style>body{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas id="gl"></canvas><script src="vendor/three.js"></script><script src="xiangqi.js"></script><script src="gfx.js"></script><script>
+<!doctype html><meta charset="utf-8"><base href="../"><link rel="stylesheet" href="fonts/hanzi.css"><style>body{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas id="gl"></canvas><script src="vendor/three.js"></script><script src="xiangqi.js"></script><script src="env.js"></script><script src="gfx.js"></script><script>
 // ?fen=..&mv=from-to&t=giây sau khi bắt đầu nước đi&flat=1&view=-1&pitch=&yaw=&zoom=&lite=1&sel=ô
 const q=new URLSearchParams(location.search),n=(k,d)=>q.has(k)?+q.get(k):d;
 (async()=>{await GFX.init(document.getElementById('gl'),{lite:q.has('lite')});const p=new XQ.Pos(q.get('fen')||undefined);GFX.set(p.b);if(q.has('view'))GFX.view(n('view'));if(q.has('flat'))GFX.flat(true);
 const o=GFX.debug().orbit;o.yaw=n('yaw',0);o.pitch=n('pitch',.78);o.zoom=n('zoom',1);GFX.resize();GFX.camera.snap();
 if(q.has('sel'))GFX.mark({sel:n('sel'),to:p.moves(n('sel')),b:p.b});
+if(q.has('tim'))GFX.debug().scene.background=new THREE.Color(1,0,1);
 const run=async s=>{for(let i=0;i<s*60;i++){GFX.step(1/60);await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve()}};await run(1.2);
 if(q.has('mv')){const[a,b]=q.get('mv').split('-').map(Number);let ok=0;GFX.move(a,b,q.get('fight')||'day').then(()=>ok=1).catch(e=>window.loi=e.stack);await run(n('t',1));window.xong=()=>ok}
-const t=performance.now();GFX.render();window.info=[GFX.info(),Math.round(performance.now()-t)+'ms',window.xong&&xong(),window.loi];window.done=1})().catch(e=>{window.done='LOI '+e.stack})
+const t=performance.now();GFX.render();window.info=[GFX.info(),Math.round(performance.now()-t)+'ms',window.xong&&xong(),window.loi];if(q.has('nang')){const l={};GFX.debug().scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,t=(g.index?g.index.count:g.attributes.position.count)/3*(o.count??1),k=o.name||(o.isInstancedMesh?'rải':'lẻ')+' '+(o.material.name||o.material.type);l[k]=(l[k]||0)+t});info.push(Object.entries(l).sort((a,b)=>b[1]-a[1]).slice(0,22).map(x=>x[0]+':'+Math.round(x[1]/1000)+'k').join(' | '))}window.done=1})().catch(e=>{window.done='LOI '+e.stack})
 </script>

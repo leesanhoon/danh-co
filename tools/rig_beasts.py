@@ -26,7 +26,7 @@ def load(src, tris):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
-    if LITE: tris = 2600
+    tris = 2600 if LITE else 15000
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     if n > tris: m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = tris / n; bpy.ops.object.modifier_apply(modifier='d')
     return ob
@@ -61,7 +61,7 @@ def clip(rig, name, dur, fn, n=16):
     rig.animation_data.action = None
 def out(name, rig, ob):
     for im in bpy.data.images:
-        if im.size[0] > (512 if LITE else 1024): im.scale(*[512 if LITE else 1024] * 2)
+        if im.size[0] > (512 if LITE else 2048): im.scale(*[512 if LITE else 2048] * 2)
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
     if rig: rig.select_set(True)
     bpy.ops.export_scene.gltf(filepath=f'{ROOT}/{OUT}/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',

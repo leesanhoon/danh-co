@@ -28,7 +28,8 @@ for s in 'RL': BONES += [('arm'+s,'sh'+s,'el'+s,'chest'),('fore'+s,'el'+s,'ha'+s
                          ('thigh'+s,'hip'+s,'kn'+s,'hips'),('shin'+s,'kn'+s,'an'+s,'thigh'+s),('foot'+s,'an'+s,None,'shin'+s)]
 MAP = {'hips':'DEF-hips','chest':'DEF-spine.003','neck':'DEF-neck','head':'DEF-head'}
 for s in 'RL': MAP.update({'arm'+s:'DEF-upper_arm.'+s,'fore'+s:'DEF-forearm.'+s,'hand'+s:'DEF-hand.'+s,'thigh'+s:'DEF-thigh.'+s,'shin'+s:'DEF-shin.'+s,'foot'+s:'DEF-foot.'+s})
-CLIPS = [('idle','Idle_Loop',15),('walk','Walk_Loop',24),('run','Jog_Fwd_Loop',24),('attack','Sword_Attack',24),('hit','Hit_Chest',24),('die','Death01',24),('sit','Sitting_Idle_Loop',15)]
+CLIPS = [('idle','Idle_Loop',15),('walk','Walk_Loop',24),('run','Jog_Fwd_Loop',24),('attack','Sword_Attack',24),('hit','Hit_Chest',24),('die','Death01',24),('sit','Sitting_Idle_Loop',15),
+         ('guard','Sword_Idle',15),('hit2','Hit_Head',24),('jump','Jump_Start',24),('roll','Roll',24)]
 
 def seg(p, a, b):
     d = b - a; t = max(0, min(1, (p - a).dot(d) / d.length_squared)); return (p - a - d * t).length
@@ -51,7 +52,7 @@ def build(name):
     if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth()
     n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-    want = 2600 if LITE else c['tris']
+    want = 2600 if LITE else 15000
     if n > want:
         m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = want / n; bpy.ops.object.modifier_apply(modifier='d')
     J = {k: Vector(v) for k, v in c.items() if isinstance(v, tuple)}
@@ -131,7 +132,7 @@ def build(name):
                 R = (sm @ src.pose.bones[MAP[b]].matrix.to_3x3()).normalized() @ rs[b].inverted() @ A[b] @ rt[b].to_3x3()
                 base = G[par] @ rt[par].inverted() @ rt[b] if par else rt[b]
                 # lính cầm giáo: tay phải giữ nguyên thế cầm khi đứng/đi; đi đứng bớt vung
-                if c['hold'] and b in ('armR', 'foreR', 'handR') and clip in ('idle', 'walk', 'run', 'hit', 'sit'): R = base.to_3x3()
+                if c['hold'] and b in ('armR', 'foreR', 'handR') and clip in ('idle', 'walk', 'run', 'hit', 'sit', 'jump', 'hit2'): R = base.to_3x3()
                 loc = base.translation.copy()
                 if not par: loc += ((src.matrix_world @ src.pose.bones['DEF-hips'].head) - hipS) * k
                 G[b] = Matrix.Translation(loc) @ R.normalized().to_4x4()
@@ -147,7 +148,7 @@ def build(name):
     for a in list(bpy.data.actions):
         if a.name not in [x[0] for x in CLIPS]: bpy.data.actions.remove(a)
     for im in bpy.data.images:
-        if im.size[0] > (512 if LITE else 1024): im.scale(*[512 if LITE else 1024] * 2)
+        if im.size[0] > (512 if LITE else 2048): im.scale(*[512 if LITE else 2048] * 2)
     bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); ob.select_set(True)
     os.makedirs(f'{ROOT}/{OUT}', exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=f'{ROOT}/{OUT}/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
