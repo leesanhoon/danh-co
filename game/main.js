@@ -2,26 +2,27 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), V = document.body.dataset.v, ver = V.startsWith('__') ? '' : V;
-  const VUA = window.CO === 'vua', LU = VUA ? CV : XQ, N = VUA ? 64 : 90, fr = m => VUA ? (m >> 6) & 63 : (m / 90) | 0, dst = m => VUA ? m & 63 : m % 90, VAN = VUA ? '.vanvua' : '.van', CO = VUA ? 'vua' : 'tuong';
+  const VUA = window.CO === 'vua', UP = window.CO === 'up', LU = VUA ? CV : UP ? CU : XQ, N = VUA ? 64 : 90, fr = m => VUA ? (m >> 6) & 63 : ((m % 8100) / 90) | 0, dst = m => VUA ? m & 63 : m % 90, CO = window.CO, VAN = { tuong: '.van', up: '.vanup', vua: '.vanvua' }[CO], COQ = CO === 'tuong' ? '' : 'co=' + CO;
+  const TEN = ['', 'Tướng', 'Sĩ', 'Tượng', 'Mã', 'Xe', 'Pháo', 'Tốt'];
   const KEY = 'danhco', load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(KEY + k) || '{}')); } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } };
   const S = load('.cai', { fight: 'day', sound: true, label: true, level: 2, side: 1, name: '', hint: false });
   const LITE = Q.has('lite') || (!Q.has('dep') && (matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700));
   const WS = Q.get('ws') || (location.hostname === 'danhco.tanninh.id.vn' ? 'wss://danhco-ws.tanninh.id.vn' : 'ws://127.0.0.1:8108');
   const FIGHT = { day: 'đầy đủ', nhanh: 'lướt nhanh', tat: 'tắt' }, SIDE = { 1: VUA ? 'Trắng' : 'Đỏ', '-1': 'Đen' }, GL = VUA ? { 1: '♚♛♝♞♜♟', '-1': '♚♛♝♞♜♟' } : { 1: '帥仕相傌俥炮兵', '-1': '將士象馬車砲卒' };
   const WHY = { chieubi: 'Chiếu hết.', hetnuoc: VUA ? 'Hết nước đi mà vua không bị chiếu.' : 'Bên thua không còn nước đi.', '50nuoc': '50 lượt liền không ăn quân, không đi tốt.', chieudai: 'Chiếu liên tục lặp lại thế cờ 3 lần nên bị xử thua.', laplai: 'Thế cờ lặp lại 3 lần.', hetquan: VUA ? 'Hai bên không đủ quân để chiếu hết.' : 'Hai bên không còn quân tấn công.', '60nuoc': '60 lượt liền không ăn quân.', chiuthua: 'Bên thua xin chịu thua.', thoathuan: 'Hai bên đồng ý hoà.', roiphong: 'Đối thủ đã rời phòng.' };
-  let pos = new LU.Pos(), moves = [], mode = null, me = 1, level = 2, sel = -1, tg = [], busy = false, over = null, chain = Promise.resolve(), gen = 0, net = null, ready = false, goMode = 'may', viewSide = 1, fighting = false;
+  let pos = new LU.Pos(), moves = [], mode = null, me = 1, level = 2, sel = -1, tg = [], busy = false, over = null, chain = Promise.resolve(), gen = 0, net = null, ready = false, goMode = 'may', viewSide = 1, fighting = false, deal = null, wait = false; // deal: quân úp thật ra là gì (đánh qua mạng thì chỉ máy chủ giữ, hết ván mới gửi)
   const cv0 = $('gl'), G = window.GFX, show = (id, v) => { $(id).hidden = !v; };
 
   // ---------- Hiển thị ----------
   let tt; const toast = (s, small, ms = 1300) => { const t = $('toast'); t.textContent = s; t.className = 'on' + (small ? ' small' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = small ? 'small' : '', ms); };
-  const mine = () => mode === 'hai' ? pos.side : me, canPlay = () => mode && !busy && !over && ready && (mode === 'hai' || pos.side === me) && (mode !== 'mang' || (net && net.st && net.st.names[-me]));
+  const mine = () => mode === 'hai' ? pos.side : me, canPlay = () => mode && !wait && !busy && !over && ready && (mode === 'hai' || pos.side === me) && (mode !== 'mang' || (net && net.st && net.st.names[-me]));
   const kingSq = s => pos.k[s];
   function mark() { const l = moves[moves.length - 1]; G.mark({ sel, to: tg, b: pos.b, last: l === undefined ? null : [fr(l), dst(l)], check: !over && pos.inCheck(pos.side) ? kingSq(pos.side) : -1 }); }
   function nameOf(s) { if (mode === 'may') return s === me ? 'Bạn' : 'Máy, ' + LU.LEVELS[level].name.toLowerCase(); if (mode === 'hai') return 'Bên ' + SIDE[s].toLowerCase(); const n = net && net.st && net.st.names[s]; return !n ? 'Chờ bạn vào' : (s === me ? n + ' (bạn)' : n) + (net.st.on[s] ? '' : ', mất mạng'); }
   function hud() {
     show('top', !!mode && !film); show('bar', !!mode && !film); if (!mode) return;
     const c0 = VUA ? [0, 1, 2, 2, 2, 8] : [0, 2, 2, 2, 2, 2, 5], cnt = { 1: c0.slice(), '-1': c0.slice() }; for (const p of pos.b) if (Math.abs(p) > 1) cnt[p > 0 ? 1 : -1][Math.abs(p) - 1]--; if (VUA) for (const s of [1, -1]) for (let i = 1; i < 5; i++) if (cnt[s][i] < 0) cnt[s][5] += cnt[s][i]; // tốt đã phong cấp không tính là mất
-    for (const [id, s] of [['foe', -viewSide], ['me', viewSide]]) { const e = $(id); e.children[0].textContent = nameOf(s); e.children[1].textContent = cnt[-s].map((n, i) => GL[-s][i].repeat(Math.max(0, n))).join(''); e.children[1].className = 'lost' + (s < 0 ? ' r' : ''); e.classList.toggle('on', !over && pos.side === s); }
+    for (const [id, s] of [['foe', -viewSide], ['me', viewSide]]) { const e = $(id); e.children[0].textContent = nameOf(s); e.children[1].textContent = UP ? pos.lost(over ? 2 : mode === 'hai' ? 0 : me, deal)[-s].sort().map(t => t ? GL[-s][t - 1] : '?').join('') : cnt[-s].map((n, i) => GL[-s][i].repeat(Math.max(0, n))).join(''); e.children[1].className = 'lost' + (s < 0 ? ' r' : ''); e.classList.toggle('on', !over && pos.side === s); }
     $('turn').textContent = over ? 'Hết ván' : fighting ? 'Chạm để tua nhanh' : mode === 'mang' && !(net.st && net.st.names[-me]) ? 'Đang chờ bạn vào' : mode === 'hai' ? `Lượt ${SIDE[pos.side].toLowerCase()}` : pos.side === me ? 'Lượt của bạn' : mode === 'may' ? 'Máy đang nghĩ' : 'Lượt đối thủ';
     show('bUndo', mode !== 'mang'); $('bUndo').disabled = !moves.length || busy && mode === 'hai' || mode === 'may' && moves.length < (me > 0 ? 1 : 2);
     show('mDraw', mode === 'mang' && !over); show('mResign', !over && mode !== 'hai'); $('bFlat').setAttribute('aria-pressed', !!S.flat); $('bFight').lastElementChild.textContent = 'Cảnh đánh: ' + FIGHT[S.fight];
@@ -36,18 +37,18 @@
   const veil = c => { $('veil').className = c || ''; };
 
   // ---------- Ván cờ ----------
-  const store = () => { if (mode === 'may' || mode === 'hai') save(VAN, over ? {} : { mode, me, level, moves }); };
-  function setup(m, side, ms = []) {
-    gen++; mode = m; me = side; moves = []; pos = new LU.Pos(); over = null; busy = false; sel = -1; tg = []; chain = Promise.resolve(); show('end', false); show('ask', false); show('promo', false); show('title', false); show('menu', false); veil(); caption();
+  const store = () => { if (mode === 'may' || mode === 'hai') save(VAN, over ? {} : { mode, me, level, moves, deal }); };
+  function setup(m, side, ms = [], d = null) {
+    gen++; wait = false; deal = d || (UP && m !== 'mang' ? CU.deal() : null); mode = m; me = side; moves = []; pos = new LU.Pos(); over = null; busy = false; sel = -1; tg = []; chain = Promise.resolve(); show('end', false); show('ask', false); show('promo', false); show('title', false); show('menu', false); veil(); caption();
     for (const x of ms) { pos.make(x); moves.push(x); } viewSide = side; G.set(pos.b); G.view(side); G.flat(!!S.flat); over = pos.result(); mark(); hud(); G.resize(); begin();
     if (!S.hint && m !== 'mang') { toast('Chạm một quân, rồi chạm chấm xanh', true, 4200); S.hint = true; save('.cai', S); }
   }
   // Diễn một nước đi rồi mới cho đi tiếp
   function perform(m, meta) {
     const g = gen; chain = chain.then(async () => {
-      if (g !== gen) return; if (!pos.isLegal(m)) throw new Error('nước sai ' + m); busy = true; sel = -1; tg = []; const I = VUA ? pos.info(m) : null, sd = pos.side, x = pos.make(m); moves.push(m); fighting = !!x && S.fight === 'day' && !S.flat; store(); mark(); hud();
-      const a = fr(m), b = dst(m); await G.move(a, b, S.fight === 'day' ? 'day' : S.fight === 'nhanh' ? (x ? 'nhanh' : 'day') : false, x, I && { ep: I.ep, cap: I.cap, rook: I.rook, promo: I.promo * sd }); fighting = false; if (g !== gen) return;
-      busy = false; over = meta && meta.over || pos.result(); store(); mark(); hud(); if (over) return finish(over); if (pos.inCheck(pos.side)) { toast(VUA ? 'Chiếu vua!' : 'Chiếu tướng!'); SFX.play('chieu'); } next();
+      if (g !== gen) return; if (UP && deal && mode !== 'mang') m = pos.fill(m, deal); if (!pos.isLegal(m)) throw new Error('nước sai ' + m); busy = true; sel = -1; tg = []; const I = VUA ? pos.info(m) : null, sd = pos.side, lat = UP && CU.flip(m), an = UP && CU.cap(m), more = lat ? { flip: lat * sd } : null, x = pos.make(m); moves.push(m); fighting = !!x && S.fight === 'day' && !S.flat; store(); mark(); hud();
+      const a = fr(m), b = dst(m); await G.move(a, b, S.fight === 'day' ? 'day' : S.fight === 'nhanh' ? (x ? 'nhanh' : 'day') : false, x, I ? { ep: I.ep, cap: I.cap, rook: I.rook, promo: I.promo * sd } : more); fighting = false; if (g !== gen) return;
+      busy = false; over = meta && meta.over || pos.result(); store(); mark(); hud(); if (over) return finish(over); if (pos.inCheck(pos.side)) { toast(VUA ? 'Chiếu vua!' : 'Chiếu tướng!'); SFX.play('chieu'); } else if (an && mode !== 'hai' && sd === me) toast('Quân úp vừa ăn là ' + TEN[an], true, 2600); next();
     }).catch(e => { console.error(e); window.game.err = String(e); }); return chain;
   }
   function finish(o) {
@@ -60,11 +61,11 @@
   let W, wid = 0; function next() {
     if (mode !== 'may' || over || pos.side === me) return; const g = gen, id = ++wid, t0 = performance.now();
     if (!W) { W = new Worker('ai.js?v=' + (ver || Date.now())); W.onerror = e => { window.game.err = 'máy: ' + e.message; toast('Máy gặp lỗi, hãy tải lại trang', true, 5000); }; }
-    W.onmessage = e => { if (e.data.id !== wid || g !== gen) return; setTimeout(() => { if (g === gen && id === wid) perform(e.data.move); }, Math.max(0, 450 - (performance.now() - t0))); }; W.postMessage({ id, moves, level, co: CO }); hud();
+    W.onmessage = e => { if (e.data.id !== wid || g !== gen) return; setTimeout(() => { if (g === gen && id === wid) perform(e.data.move); }, Math.max(0, 450 - (performance.now() - t0))); }; W.postMessage({ id, moves: UP ? CU.view(moves, -me) : moves, level, co: CO }); hud();
   }
-  function undo() { if (mode === 'mang' || !moves.length) return; let n = 1; if (mode === 'may') n = pos.side === me ? 2 : 1; if (moves.length < n) return; wid++; const m = moves.slice(0, -n), v = viewSide, c = G.camera.get(); setup(mode, me, m); if (v !== viewSide) { viewSide = v; G.view(v); } const o = G.debug().orbit; o.yaw = c.yaw; o.pitch = c.pitch; o.zoom = c.zoom; G.resize(); G.camera.snap(); hud(); store(); next(); }
+  function undo() { if (mode === 'mang' || !moves.length) return; let n = 1; if (mode === 'may') n = pos.side === me ? 2 : 1; if (moves.length < n) return; wid++; const m = moves.slice(0, -n), v = viewSide, c = G.camera.get(); setup(mode, me, m, deal); if (v !== viewSide) { viewSide = v; G.view(v); } const o = G.debug().orbit; o.yaw = c.yaw; o.pitch = c.pitch; o.zoom = c.zoom; G.resize(); G.camera.snap(); hud(); store(); next(); }
   // Tốt tới cuối bàn: hỏi muốn hoá thành quân nào
-  let pick = null; const send = m => { if (mode === 'mang') net.send({ t: 'move', m, n: moves.length }); perform(m); };
+  let pick = null; const send = m => { if (mode === 'mang') { net.send({ t: 'move', m, n: moves.length }); if (UP) { wait = true; sel = -1; tg = []; return mark(); } } perform(m); }; // cờ úp qua mạng: đợi máy chủ cho biết quân vừa lật
   const promoOff = () => { pick = null; show('promo', false); };
   document.querySelectorAll('#promo [data-p]').forEach(b => b.onclick = () => { const k = pick; promoOff(); if (k && k.g === gen && canPlay()) { const m = k.m + b.dataset.p * 4096; if (pos.isLegal(m)) send(m); } });
   $('promoX').onclick = () => { promoOff(); sel = -1; tg = []; mark(); };
@@ -81,23 +82,23 @@
     const open = msg => { const w = n.ws = new WebSocket(WS); w.onopen = () => { n.try = 0; w.send(JSON.stringify(msg())); }; w.onmessage = e => { const m = JSON.parse(e.data); if (n === net) recv(n, m); }; w.onclose = () => { if (n !== net || n.dead) return; if (!n.code) { n.dead = true; toast('Không vào được phòng, thử lại sau', true, 3500); return home(); } if (n.try++ > 40) return; if (n.try === 2) toast('Mất mạng, đang nối lại', true, 2500); setTimeout(() => n === net && !n.dead && open(() => ({ t: 'join', code: n.code, token: n.token })), Math.min(5000, 400 * n.try)); }; };
     open(() => first); n.tick = setInterval(() => n === net && !n.dead ? n.send({ t: 'ping' }) : clearInterval(n.tick), 20e3);
   }
-  const url = c => `${location.origin}${location.pathname}?${VUA ? 'co=vua&' : ''}phong=${c}`;
+  const url = c => `${location.origin}${location.pathname}?${COQ && COQ + '&'}phong=${c}`;
   function recv(n, m) {
     if (m.t === 'err') { n.dead = true; toast({ khongco: 'Phòng này không còn nữa', dunguoi: 'Phòng đã đủ hai người', day: 'Đang quá đông, thử lại sau', noikhac: 'Ván này đang mở ở nơi khác' }[m.why] || 'Có lỗi', true, 4000); if (n.code) save('.phong', {}); return home(); }
-    if (m.t === 'seat') { n.code = m.code; n.token = m.token; save('.phong', { code: m.code, token: m.token }); history.replaceState(null, '', (VUA ? '?co=vua&phong=' : '?phong=') + m.code + (Q.get('ws') ? '&ws=' + encodeURIComponent(Q.get('ws')) : '')); return; }
-    if (m.t !== 'state') return; if (m.game !== CO) { n.dead = true; const p = new URLSearchParams(Q); p.set('co', m.game); p.set('phong', m.code); return location.replace(location.pathname + '?' + p); } const old = n.st; n.st = m; const full = m.names[1] && m.names[-1], fresh = !old || old.no !== m.no || old.you !== m.you || mode !== 'mang' || full && !(old.names[1] && old.names[-1]) && !m.moves.length;
+    if (m.t === 'seat') { n.code = m.code; n.token = m.token; save('.phong', { code: m.code, token: m.token }); history.replaceState(null, '', '?' + (COQ && COQ + '&') + 'phong=' + m.code + (Q.get('ws') ? '&ws=' + encodeURIComponent(Q.get('ws')) : '')); return; }
+    if (m.t !== 'state') return; if (m.game !== CO) { n.dead = true; const p = new URLSearchParams(Q); p.set('co', m.game); p.set('phong', m.code); return location.replace(location.pathname + '?' + p); } const old = n.st; n.st = m; wait = false; const full = m.names[1] && m.names[-1], fresh = !old || old.no !== m.no || old.you !== m.you || mode !== 'mang' || full && !(old.names[1] && old.names[-1]) && !m.moves.length;
     const same = !fresh && moves.every((x, i) => i >= m.moves.length ? false : x === m.moves[i]), pend = !fresh && moves.length === m.moves.length + 1 && m.moves.every((x, i) => x === moves[i]) && old.moves.length === m.moves.length;
     if (!full) { $('rCode').textContent = m.code; if (mode !== 'mang' || fresh) { setup('mang', m.you, m.moves); } show('title', true); for (const k of ['home', 'setup', 'load']) show(k, false); show('room', true); hud(); return; }
     show('room', false); if (fresh) { setup('mang', m.you, m.moves); n.sent = m.moves.length; if (!m.moves.length && !m.over) opening(); }
     else if (!same && !(pend && !m.over)) { if (moves.length > m.moves.length || !moves.every((x, i) => x === m.moves[i])) { setup('mang', m.you, m.moves); } }
-    show('title', false); const have = Math.max(moves.length, n.sent || 0); m.moves.slice(have).forEach((x, i, a) => perform(x, i === a.length - 1 && m.over ? { over: m.over } : null)); n.sent = m.moves.length;
+    show('title', false); const have = Math.max(moves.length, n.sent || 0); m.moves.slice(have).forEach((x, i, a) => perform(x, i === a.length - 1 && m.over ? { over: m.over } : null)); n.sent = m.moves.length; if (m.deal) deal = m.deal;
     if (m.over && !over) chain = chain.then(() => { if (n === net && !over && n.st.over) finish(n.st.over); }); else if (m.over && fresh) finish(m.over);
     if (old && old.on[-me] && !m.on[-me] && !m.over) toast('Đối thủ mất mạng, chờ chút nhé', true, 2500);
     if (m.draw === -me && !m.over) { $('ask').firstElementChild.textContent = m.names[-me] + ' xin hoà'; show('ask', true); } else show('ask', false);
     if (m.over && m.again) { $('again').textContent = m.again === me ? 'Đang chờ đối thủ' : 'Đối thủ muốn đánh nữa. Vào trận'; $('again').disabled = m.again === me; } hud();
   }
   function leave() { if (net) { net.send({ t: 'leave' }); net.dead = true; const w = net.ws; setTimeout(() => w && w.close(), 200); net = null; save('.phong', {}); } }
-  function home() { veil(); caption(); fighting = false; gen++; wid++; if (net && net.dead) net = null; mode = null; over = null; busy = false; sel = -1; tg = []; pos = new LU.Pos(); moves = []; for (const k of ['promo', 'menu', 'end', 'help', 'ask', 'setup', 'room', 'load']) show(k, false); show('home', true); show('title', true); const v = load(VAN, {}); show('resume', !!(v.moves && v.moves.length)); G.set(pos.b); G.flat(false); G.view(1); titleCam(); hud(); if (location.search.includes('phong=')) history.replaceState(null, '', location.pathname + (VUA ? '?co=vua' : '')); }
+  function home() { veil(); caption(); fighting = false; gen++; wid++; if (net && net.dead) net = null; mode = null; over = null; busy = false; sel = -1; tg = []; pos = new LU.Pos(); moves = []; for (const k of ['promo', 'menu', 'end', 'help', 'ask', 'setup', 'room', 'load']) show(k, false); show('home', true); show('title', true); const v = load(VAN, {}); show('resume', !!(v.moves && v.moves.length)); G.set(pos.b); G.flat(false); G.view(1); titleCam(); hud(); if (location.search.includes('phong=')) history.replaceState(null, '', location.pathname + (COQ && '?' + COQ)); }
   function titleCam() { const o = G.debug().orbit; const d = innerWidth < innerHeight; o.pitch = d ? .95 : .42; o.zoom = d ? .95 : .62; o.yaw = d ? .3 : .5; G.labels(false); G.resize(); G.camera.snap(); }
   function begin() { G.labels(S.label); G.camera.reset(); G.camera.snap(); }
 
@@ -106,13 +107,13 @@
   const opts = () => { document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', +b.dataset.l === S.level)); document.querySelectorAll('#sides button').forEach(b => b.classList.toggle('on', +b.dataset.s === S.side)); $('name').value = S.name; };
   $('levels').onclick = e => { if (e.target.dataset.l) { S.level = +e.target.dataset.l; opts(); } }; $('sides').onclick = e => { if (e.target.dataset.s) { S.side = +e.target.dataset.s; opts(); } }; $('name').oninput = e => S.name = e.target.value;
   // Mỗi loại cờ một bối cảnh riêng nên đổi cờ là tải lại trang
-  for (const [id, co] of [['gTuong', 'tuong'], ['gVua', 'vua']]) { $(id).classList.toggle('on', co === CO); $(id).setAttribute('aria-pressed', co === CO); $(id).onclick = () => { if (co === CO) return; const p = new URLSearchParams(Q); p.delete('phong'); p.set('co', co); location.href = location.pathname + '?' + p; }; }
-  if (VUA) { $('sides').children[0].textContent = 'Trắng, đi trước'; document.title = 'Đánh Cờ 3D: cờ vua phù thuỷ'; cv0.setAttribute('aria-label', 'Bàn cờ vua 3D'); }
+  for (const [id, co] of [['gTuong', 'tuong'], ['gUp', 'up'], ['gVua', 'vua']]) { $(id).classList.toggle('on', co === CO); $(id).setAttribute('aria-pressed', co === CO); $(id).onclick = () => { if (co === CO) return; const p = new URLSearchParams(Q); p.delete('phong'); p.set('co', co); location.href = location.pathname + '?' + p; }; }
+  if (VUA) { $('sides').children[0].textContent = 'Trắng, đi trước'; document.title = 'Đánh Cờ 3D: cờ vua phù thuỷ'; cv0.setAttribute('aria-label', 'Bàn cờ vua 3D'); } if (UP) { document.title = 'Đánh Cờ 3D: cờ tướng úp'; cv0.setAttribute('aria-label', 'Bàn cờ tướng úp 3D'); }
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { goMode = b.dataset.go; if (goMode === 'hai') { setup('hai', 1); begin(); store(); opening(); return; } show('home', false); show('setup', true); $('setT').textContent = goMode === 'may' ? 'Đánh với máy' : 'Mời bạn qua link'; show('fLevel', goMode === 'may'); show('fSide', true); show('fName', goMode === 'mang'); $('start').textContent = goMode === 'may' ? 'Vào trận' : 'Tạo phòng'; opts(); });
   let joinCode = null; $('start').onclick = () => { save('.cai', S); if (joinCode) { const c = joinCode; joinCode = null; return connect({ t: 'join', code: c, name: S.name }); } if (goMode === 'mang') return connect({ t: 'create', game: CO, side: S.side, name: S.name }); level = S.level; setup('may', S.side); begin(); opening(); next(); };
   $('back').onclick = () => { joinCode = null; home(); }; $('rLeave').onclick = () => { leave(); home(); };
-  $('share').onclick = async () => { const u = url(net.code); try { if (navigator.share && LITE) await navigator.share({ title: 'Đánh Cờ 3D', text: VUA ? 'Vào đánh cờ vua với mình' : 'Vào đánh cờ tướng với mình', url: u }); else { await navigator.clipboard.writeText(u); toast('Đã chép link, dán gửi bạn nhé', true, 2500); } } catch (e) { if (e.name !== 'AbortError') toast(u, true, 9000); } };
-  $('resume').onclick = () => { const v = load(VAN, {}); level = v.level || 0; setup(v.mode, v.me, v.moves); begin(); next(); };
+  $('share').onclick = async () => { const u = url(net.code); try { if (navigator.share && LITE) await navigator.share({ title: 'Đánh Cờ 3D', text: `Vào đánh ${VUA ? 'cờ vua' : UP ? 'cờ úp' : 'cờ tướng'} với mình`, url: u }); else { await navigator.clipboard.writeText(u); toast('Đã chép link, dán gửi bạn nhé', true, 2500); } } catch (e) { if (e.name !== 'AbortError') toast(u, true, 9000); } };
+  $('resume').onclick = () => { const v = load(VAN, {}); level = v.level || 0; setup(v.mode, v.me, v.moves, v.deal); begin(); next(); };
   $('bUndo').onclick = undo; $('bFlat').onclick = () => { S.flat = !S.flat; G.flat(S.flat); save('.cai', S); hud(); mark(); }; $('bFight').onclick = cycleFight; $('bTurn').onclick = () => { viewSide = -viewSide; G.view(viewSide); hud(); }; $('bMenu').onclick = () => show('menu', true);
   $('sFight').onclick = cycleFight; $('sSound').onclick = () => { S.sound = !S.sound; settings(); }; $('sLabel').onclick = () => { S.label = !S.label; settings(); };
   $('mDraw').onclick = () => { net.send({ t: 'draw' }); show('menu', false); toast('Đã gửi lời xin hoà', true); }; $('mResign').onclick = () => { show('menu', false); if (mode === 'mang') net.send({ t: 'resign' }); else { wid++; const g = ++gen; over = { win: -me, why: 'chiuthua' }; store(); if (fighting) G.skip(); fighting = false; chain.then(() => { if (g === gen) { busy = false; finish(over); } }); } };

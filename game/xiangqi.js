@@ -45,7 +45,7 @@
   const ZS1 = rnd(), ZS2 = rnd();
 
   // Giá trị quân + vị trí (nhìn từ phe đỏ)
-  const VAL = [0, 0, 120, 120, 270, 600, 285, 30];
+  const VAL = [0, 0, 120, 120, 270, 600, 285, 30, 170, 170, 110, 130, 250, 550, 260, 50]; // từ 8 trở đi là quân úp (cờ tướng úp, xem up.js)
   const PST = Array.from({ length: 8 }, () => new Int16Array(90));
   for (let s = 0; s < 90; s++) {
     const r = row(s), c = col(s), mid = 4 - Math.abs(c - 4), adv = 9 - r;
@@ -198,7 +198,7 @@
         if (ply && ttD[i] >= d && (ttF[i] === 1 || (ttF[i] === 2 && v >= b) || (ttF[i] === 3 && v <= a))) return v;
       }
       if (nul && !chk && d >= 3 && ply && b < MATE - 200) {
-        let big = 0; for (const p of pos.b) if (p * pos.side >= H && p * pos.side <= C) big++;
+        let big = 0; for (const p of pos.b) if (p * pos.side >= H && p * pos.side !== P) big++;
         if (big > 1) {
           pos.side = -pos.side; pos.h1 ^= ZS1; pos.h2 ^= ZS2; pos.st.push(0, 1, 0, 0);
           let v; try { v = -ab(d - 3, -b, -b + 1, ply + 1, false); } finally { pos.st.length -= 4; pos.side = -pos.side; pos.h1 ^= ZS1; pos.h2 ^= ZS2; }
@@ -234,7 +234,7 @@
         for (const { m } of scored) {
           pos.make(m); let v;
           try {
-            if (opt.noise || !cur.length) v = -ab(d - 1, -MATE, opt.noise ? MATE : -a, 1, true);
+            if (opt.noise || opt.full || !cur.length) v = -ab(d - 1, -MATE, opt.noise || opt.full ? MATE : -a, 1, true);
             else { v = -ab(d - 1, -a - 1, -a, 1, true); if (v > a) v = -ab(d - 1, -MATE, -a, 1, true); }
           } finally { pos.undo(); }
           cur.push({ m, v }); if (v > a) { a = v; best = m; score = v; }
@@ -247,8 +247,8 @@
     } catch (e) { if (e !== STOP) throw e; }
     if (pos.st.length !== base) throw new Error('lệch ngăn xếp nước đi');
     if (opt.noise && depth) { let top = -1e9; for (const x of scored) { const v = x.v + (Math.abs(x.v) > MATE - 200 ? 0 : (opt.rng || Math.random)() * opt.noise); if (v > top) { top = v; best = x.m; score = x.v; } } }
-    return { move: best, score, depth, nodes, ms: Date.now() - t0 };
+    return { move: best, score, depth, nodes, ms: Date.now() - t0, scored };
   }
   const think = (pos, level, rng) => search(pos, Object.assign({ rng }, LEVELS[level]));
-  return { K, A, E, H, R, C, P, START, Pos, LEVELS, search, think, row, col };
+  return { K, A, E, H, R, C, P, START, Pos, LEVELS, search, think, row, col, _: { RAYS, KING, ADV, PAWN, HORSE, HORSE_ATT, PST, LET, ZS1, ZS2 } };
 });

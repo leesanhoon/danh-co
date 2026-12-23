@@ -31,6 +31,7 @@
     phao() { tone(1, .5, 110, 30); sample('phao') || noise(1, .6, 1400, .7, 'lowpass', 0, 120); }, no() { tone(1, .7, 80, 26); noise(.7, .8, 900, .7, 'lowpass', 0, 70); sample('no'); }, nga() { noise(.4, .18, 380, 1, 'lowpass', .25); tone(.4, .16, 85, 45, 'sine', .25); },
     da(o) { tone(.8, .5, 70, 34); noise(.5, .55, 260, 1.5, 'lowpass', 0, 90); }, vo() { sample('no', { gain: .45, rate: 1.5, max: 1.2 }); for (let i = 0; i < 9; i++) noise(.5 - i * .04, .07, 700 + Math.random() * 2600, 2, 'bandpass', i * .045 + Math.random() * .03); tone(.7, .3, 90, 38); },
     phep(o) { const r = (o && o.rate) || 1; [520, 780, 1170, 1560].forEach((f, i) => tone(.13, .5 / r, f * r, f * r * 1.9, 'sine', i * .035)); noise(.18, .45 / r, 1800 * r, 3, 'bandpass', 0, 6000); },
+    lat() { for (let i = 0; i < 6; i++) noise(.3 - i * .035, .05, 900 + Math.random() * 1500, 2, 'bandpass', i * .045); tone(.25, .1, 300, 170, 'triangle'); },
     chieu() { if (sample('trong')) return sample('cong', { gain: .5 }); for (const a of [0, .16]) { tone(.6, .3, 150, 82, 'sine', a); noise(.25, .12, 500, 1, 'lowpass', a); } },
     thang() { if (sample('tuva')) return sample('reo'); [392, 494, 587, 784].forEach((f, i) => tone(.22, .5, f, f, 'triangle', i * .14)); }, thua() { if (sample('cong', { rate: .7 })) return void sample('nhi'); [392, 349, 311, 262].forEach((f, i) => tone(.2, .55, f, f, 'triangle', i * .2)); }
   }, MIX = ['chem', 'huc', 'phao', 'no', 'chieu', 'thang', 'thua'];

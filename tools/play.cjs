@@ -37,6 +37,6 @@ const d=os.homedir()+'/.cache/ms-playwright/chromium-1254',exe=d+'/'+fs.readdirS
   await A.click('#bMenu');await A.click('#mDraw');await B.waitForSelector('#ask:not([hidden])');await B.click('#askY');await A.waitForSelector('#end:not([hidden])');ok('xin hoà',/Hoà/.test(await A.textContent('#endT')));
   await A.click('#again');await B.waitForFunction(()=>/Đối thủ/.test(document.getElementById('again').textContent));await B.waitForSelector('#end:not([hidden])');await B.click('#again');await A.waitForFunction(()=>game.state.moves.length===0&&!game.state.over);ok('ván mới đổi bên',(await st(A)).me===-1&&(await st(B)).me===1);
   ok('trang không có lỗi',!errs.length&&!(await A.evaluate(()=>game.err))&&!(await B.evaluate(()=>game.err)),errs.slice(0,5).join(' | '));
-  const L=await open({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2},U);await L.click('[data-go=hai]');await adv(L,1);await shot(L,'n4-ngang.png');
+  await A.context().close();await B.context().close();const L=await open({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2},U+'&lite');await L.click('[data-go=hai]');await adv(L,1);await shot(L,'n4-ngang.png');
  }catch(e){bad++;console.log('HỎNG',e.message.slice(0,600),errs.slice(0,5))}finally{await b.close();srv&&srv.close();ws&&ws.kill()}
  console.log(bad?bad+' LỖI':'TẤT CẢ ĐẠT');process.exit(bad?1:0)})();

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const G = 2.5, V3 = THREE.Vector3, PI = Math.PI;
-  const VUA = window.CO === 'vua', NC = VUA ? 8 : 9, NS = VUA ? 64 : 90, HW = (NC - 1) / 2 * G, KIND = [0, 1, 2, 8, 4, 3, 7]; // cờ vua dùng lại cách diễn: xe đá = 3 (nặng như voi), tượng phù thuỷ = 8
+  const VUA = window.CO === 'vua', UP = window.CO === 'up', NC = VUA ? 8 : 9, NS = VUA ? 64 : 90, HW = (NC - 1) / 2 * G, KIND = [0, 1, 2, 8, 4, 3, 7]; // cờ vua dùng lại cách diễn: xe đá = 3 (nặng như voi), tượng phù thuỷ = 8
   const GAP = ENV.GAP, X = s => (s % NC) * G - HW, Z = s => { if (VUA) return (s >> 3) * G - HW; const r = (s / 9) | 0; return (r - 4.5) * G + (r < 5 ? -GAP : GAP); }; // GAP: sông rộng thêm, chỉ là phần hình
   const GLYPH = VUA ? { 1: '♚♛♜♞  ♟♝', '-1': '♚♛♜♞  ♟♝' } : { 1: '帥仕相傌俥炮兵', '-1': '將士象馬車砲卒' };
   const BIG = 1.2, TOP = (VUA ? [0, 2.45, 2.3, 2.3, 2.45, 0, 0, 1.95, 2.35] : [0, 2.35, 2.2, 2.75, 2.75, 2.45, 2.1, 2.3]).map(x => x * 1.2);
@@ -130,6 +130,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
   }
   const SW = API.SW = { x: -PI / 2, z: 0 };
   function badge(side, t) { return canvas(256, 256, c => { const w = side > 0; c.translate(128, 128); c.fillStyle = '#b98d3c'; c.beginPath(); c.arc(0, 0, 122, 0, 7); c.fill(); c.fillStyle = w ? '#f3ead6' : '#1a1c26'; c.beginPath(); c.arc(0, 0, 108, 0, 7); c.fill(); c.font = '172px CoVua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = w ? '#2a2119' : '#f3ead6'; c.fillText(GLYPH[side][t - 1], 0, 8); }); }
+  const HAN = '700 138px CoTuong, "Noto Serif CJK TC", serif', MARK = '800 150px "Be Vietnam Pro", sans-serif'; // t = 8: quân úp
   function glyphCanvas(side, t, wood) {
     if (VUA) return badge(side, t);
     return canvas(256, 256, c => {
@@ -137,7 +138,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
       const g = c.createRadialGradient(-30, -40, 10, 0, 0, 124); g.addColorStop(0, wood ? '#f0d6a2' : '#fff3d6'); g.addColorStop(1, wood ? '#c8975a' : '#ecd2a0');
       c.fillStyle = ink; c.beginPath(); c.arc(0, 0, 124, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 110, 0, 7); c.fill();
       c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 96, 0, 7); c.stroke();
-      c.fillStyle = ink; c.font = '700 138px CoTuong, "Noto Serif CJK TC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(GLYPH[side][t - 1], 0, 6);
+      if (t === 8) { c.fillStyle = ink; c.beginPath(); c.arc(0, 0, 84, 0, 7); c.fill(); c.fillStyle = '#f0d6a2'; } else c.fillStyle = ink; c.font = t === 8 ? MARK.replace('150', '120') : HAN; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t === 8 ? '?' : GLYPH[side][t - 1], 0, 6);
     });
   }
   function signCanvas(side, t) {
@@ -146,24 +147,26 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
       const red = side > 0; c.translate(128, 128); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 10; c.shadowOffsetY = 3;
       const e = c.createLinearGradient(0, -118, 0, 118); (red ? ['#ffe9a8', '#c98a2b', '#ffdf8e'] : ['#f4f8ff', '#8494a8', '#dfe8f4']).forEach((k, i) => e.addColorStop(i / 2, k)); c.fillStyle = e; c.beginPath(); c.arc(0, 0, 116, 0, 7); c.fill(); c.shadowColor = 'transparent';
       const g = c.createRadialGradient(0, -50, 10, 0, 0, 108); (red ? ['#d2261a', '#8e0f0b'] : ['#27364c', '#0c131f']).forEach((k, i) => g.addColorStop(i, k)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 104, 0, 7); c.fill();
-      c.font = '700 164px CoTuong, "Noto Serif CJK TC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 10; c.strokeText(GLYPH[side][t - 1], 0, 7); c.fillStyle = '#fff8e6'; c.fillText(GLYPH[side][t - 1], 0, 7);
+      const ch = t === 8 ? '?' : GLYPH[side][t - 1]; c.font = t === 8 ? MARK : HAN.replace('138', '164'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 10; c.strokeText(ch, 0, 7); c.fillStyle = '#fff8e6'; c.fillText(ch, 0, 7);
     });
   }
   const glyphs = {}; const glyph = (s, t, w) => glyphs[[s, t, w]] || (glyphs[[s, t, w]] = w ? glyphCanvas(s, t, w) : signCanvas(s, t));
   function makePiece(p) {
-    const side = p > 0 ? 1 : -1, t = VUA ? KIND[Math.abs(p)] : Math.abs(p), root = new THREE.Group(), body = new THREE.Group(), actors = []; root.add(body); body.scale.setScalar(BIG); body.rotation.order = 'YXZ';
+    const side = p > 0 ? 1 : -1, hid = UP && Math.abs(p) >= 8, t = hid ? 7 : VUA ? KIND[Math.abs(p)] : Math.abs(p), sign = hid ? 8 : t, root = new THREE.Group(), body = new THREE.Group(), actors = []; root.add(body); body.scale.setScalar(BIG); body.rotation.order = 'YXZ';
     const add = (n, k, x = 0, z = 0) => { const a = actor(n, side, k); a.g.position.set(x, 0, z); body.add(a.g); actors.push(a); return a; };
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
     else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) sword(add('si', 1.02), side, .95); else if (t === 3) add('voi', 1.18);
     else if (t === 4) actors.push(mount(add('ngua', 1.12), side, .9));
     else if (t === 5) { add('xe', 1.32, 0, -.42); add('ngua', .92, 0, .62); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .30, -1.0); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
-    else add('linh', 1);
-    const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, t, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
-    const disc = new THREE.Group(), cyl = new THREE.Mesh(M.discGeo, M.discMat), top = new THREE.Mesh(M.discTop, new THREE.MeshStandardMaterial({ map: glyph(side, t, true), roughness: .6, transparent: true }));
+    else add('linh', 1); if (hid) clay(actors[0], side);
+    const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
+    const disc = new THREE.Group(), cyl = new THREE.Mesh(M.discGeo, M.discMat), top = new THREE.Mesh(M.discTop, new THREE.MeshStandardMaterial({ map: glyph(side, sign, true), roughness: .6, transparent: true }));
     cyl.position.y = .2; cyl.castShadow = true; top.position.y = .405; top.rotation.x = -PI / 2; disc.add(cyl, top); root.add(disc);
-    const o = { p, side, t, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; act(o, 'idle'); scene.add(root); dress(o); return o;
+    const o = { p, side, t, still: hid, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; act(o, 'idle'); if (hid) actors[0].mixer.update(.01); scene.add(root); dress(o); return o;
   }
+  // Quân úp: lính đất nung đứng im, đi nước đầu thì vỡ vỏ lộ quân thật
+  const clayM = {}; function clay(a, side) { a.obj.traverse(o => { if (!o.isMesh) return; const k = side + o.material.uuid; if (!clayM[k]) { const m = clayM[k] = o.material.clone(); m.map = m.emissiveMap = m.metalnessMap = null; m.metalness = 0; m.roughness = .95; m.color.set(side > 0 ? 0xa4492a : 0x3a4552); m.emissive.set(side > 0 ? 0x3a1208 : 0x0c1119); m.emissiveIntensity = .35; } o.material = clayM[k]; }); }
   function dress(o) { o.root.visible = !cine.hide.has(o); o.body.visible = !flat; o.disc.visible = flat; o.lab.visible = !flat && labelsOn && !cine.on; o.disc.rotation.y = view > 0 ? 0 : PI; }
   function drop(o) { scene.remove(o.root); o.actors.forEach(a => a.mixer.stopAllAction()); o.lab.material.dispose(); }
 
@@ -174,7 +177,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     glowTex = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
     for (let i = 0; i < (opt.lite ? 70 : 240); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex[i % 3], transparent: true, depthWrite: false })); s.visible = false; s.renderOrder = 6; scene.add(s); puffs.push({ s, t: 9, d: 1, v: new V3(), a: 1, k0: 1, k1: 1, g: 0, w: 0, drag: 0 }); }
     const N = opt.lite ? 60 : 220; sparkM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.2, 1.2), fog: false }), N); for (let i = 0; i < N; i++) sparkL.push({ p: new V3(), v: new V3(), t: 9, d: 1 });
-    const C = VUA ? opt.lite ? 60 : 190 : opt.lite ? 24 : 70; chipM = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1.25, 0), new THREE.MeshStandardMaterial({ color: 0x6e6355, roughness: 1, flatShading: true }), C); for (let i = 0; i < C; i++) chipL.push({ p: new V3(), v: new V3(), r: new V3(), k: .05, t: 9, d: 1 }); chipM.castShadow = !opt.lite;
+    const C = VUA || UP ? opt.lite ? 60 : 190 : opt.lite ? 24 : 70; chipM = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1.25, 0), new THREE.MeshStandardMaterial({ color: 0x6e6355, roughness: 1, flatShading: true }), C); for (let i = 0; i < C; i++) chipL.push({ p: new V3(), v: new V3(), r: new V3(), k: .05, t: 9, d: 1 }); chipM.castShadow = !opt.lite;
     for (const m of [sparkM, chipM]) { m.frustumCulled = false; m.userData.noAO = true; scene.add(m); }
     const st = canvas(256, 64, (c, w, h) => { const d = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h, tip = Math.pow(Math.sin(PI * Math.pow(u, 1.6)), .8), band = Math.exp(-Math.pow((v - .8) / (.03 + .13 * tip), 2)), e = tip * (band + .16 * v * v) * (.45 + .55 * ENV.fbm(x / 40, y / 4)); d.data.set([255, 235, 205, 255 * clamp(e * 1.35, 0, 1)], (y * w + x) * 4); } c.putImageData(d, 0, 0); });
     const sg = new THREE.RingGeometry(.95, 1.75, 40, 1, 0, 2.3), uv = sg.attributes.uv, ps = sg.attributes.position; for (let i = 0; i < uv.count; i++) { const a = Math.atan2(ps.getY(i), ps.getX(i)); uv.setXY(i, a / 2.3, (Math.hypot(ps.getX(i), ps.getY(i)) - .95) / .8); }
@@ -189,7 +192,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
   const spark1 = (x, y, z, vx, vy, vz, d) => { const s = sparkL[si++ % sparkL.length]; s.p.set(x, y, z); s.v.set(vx, vy, vz); s.t = 0; s.d = d; };
   const chips = (x, y, z, n, k = 1, dx = 0, dz = 0) => { for (let i = 0; i < n; i++) { const c = chipL[ci++ % chipL.length]; c.p.set(x + rr(.5), y, z + rr(.5)); c.v.set(dx * 3 + rr(5) * k, 2 + Math.random() * 4 * k, dz * 3 + rr(5) * k); c.r.set(rr(20), rr(20), rr(20)); c.k = .025 + Math.random() * .06 * k; c.t = 0; c.d = 1.1 + Math.random() * .7; } };
   // Tượng vỡ thành đá vụn, màu theo phe
-  const STONE = { 1: new THREE.Color(0xcfc6b4), '-1': new THREE.Color(0x24262f), 0: new THREE.Color(0x6e6355) };
+  const STONE = { 1: new THREE.Color(UP ? 0xa4492a : 0xcfc6b4), '-1': new THREE.Color(UP ? 0x3a4552 : 0x24262f), 0: new THREE.Color(0x6e6355) };
   const shatter = (x, y, z, side, dx, dz) => { const n = opt.lite ? 34 : 110; for (let i = 0; i < n; i++) { const c = chipL[ci % chipL.length], big = i < n * .3; chipM.setColorAt(ci++ % chipL.length, STONE[side]); c.p.set(x + rr(1), .2 + Math.random() * (y + .6), z + rr(1)); c.v.set(dx * 2.5 + rr(6), 1.5 + Math.random() * 4.5, dz * 2.5 + rr(6)); c.r.set(rr(16), rr(16), rr(16)); c.k = big ? .12 + Math.random() * .14 : .035 + Math.random() * .07; c.t = 0; c.d = 1.7 + Math.random() * 1.1; } chipM.instanceColor.needsUpdate = true; for (let i = 0; i < 12; i++) puff(x + rr(1.2), .3 + Math.random() * y, z + rr(1.2), { vx: rr(3), vy: .5 + Math.random(), vz: rr(3), drag: 2.5, d: 1.2 + Math.random(), a: .55, k0: .6, k1: 2.4, c: side > 0 ? 0xc9c2b4 : 0x5a5c66 }); };
   const dust = (x, z, n = 3, k = 1) => { for (let i = 0; i < n; i++) puff(x + rr(.8), .2, z + rr(.8), { vx: rr(2.2) * k, vy: .35 + Math.random() * .6, vz: rr(2.2) * k, drag: 2, d: .9 + Math.random() * .8, a: .42, k0: .4 * k, k1: 1.7 * k, c: 0xc3a781 }); };
   const ringDust = (x, z, n, k) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + rr(.3); puff(x + Math.cos(a) * .5, .22, z + Math.sin(a) * .5, { vx: Math.cos(a) * 5 * k, vy: .3 + Math.random() * .5, vz: Math.sin(a) * 5 * k, drag: 3, d: 1 + Math.random() * .8, a: .5, k0: .5 * k, k1: 2 * k, c: 0xc3a781 }); } shock.position.set(x, .06, z); shock.visible = true; tween(.45, u => { shock.scale.setScalar(.4 + 3.2 * k * ease(u)); shock.material.opacity = .8 * (1 - u); if (u >= 1) shock.visible = false; }); };
@@ -286,7 +289,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
     await Promise.all([...names.map(k => [k, dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
-    if (document.fonts) await document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚').catch(() => { });
+    if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
     if (!VUA) makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost();
     const rg = (a, b, c, op = .9) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = .06; m.renderOrder = 2; m.visible = false; scene.add(m); return m; };
@@ -473,7 +476,14 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     const o = pieces.get(s); if (!o) return; const x = X(s), z = Z(s), c = o.side > 0 ? 0x66c4ff : 0xb25cff; if (!flat) { snd('phep', { rate: .7 }); await tween(.7, u => { light(x, 1.4, z, 20 * u, c); o.body.rotation.y += .25 * u; for (let k = 0; k < 2; k++) { const a = u * 22 + k * PI; puff(x + Math.cos(a) * 1.1, u * 2.8, z + Math.sin(a) * 1.1, { d: .6, a: .85, k0: .5, k1: .05, c, add: true, hot: 1.8 }); } }); light(x, 1.6, z, 45, c); }
     if (pieces.get(s) !== o) return; drop(o); const n = makePiece(p); n.root.position.set(x, 0, z); pieces.set(s, n); if (!flat) { ringDust(x, z, 12, .8); act(n, 'attack', true, .1, 1.2); await tween(.35, u => n.body.scale.setScalar(BIG * (.3 + .7 * ease(u)))); await wait(.7); act(n, 'idle', false, .3); }
   };
-  API.move = async function (from, to, fight, x, more) { if (more && more.ep) await retreat(more.cap, to); await moveOne(from, to, fight); if (more && more.rook) await vault(...more.rook); if (more && more.promo) await API.promote(to, more.promo); };
+  // Lật quân úp: vỏ đất rung lên rồi vỡ, quân thật bước ra; bàn phẳng thì lật đĩa
+  API.flip = async function (s, p, quick) {
+    const o = pieces.get(s); if (!o) return; const put = () => { drop(o); const n = makePiece(p); n.root.position.copy(o.root.position); n.body.rotation.y = o.body.rotation.y; pieces.set(s, n); return n; }; snd('lat');
+    if (flat) { const y = o.disc.rotation.y; await tween(.14, u => { o.disc.rotation.set(0, y, PI / 2 * u); o.disc.position.y = .9 * u; }); const n = put(); await tween(.14, u => { n.disc.rotation.set(0, y, -PI / 2 * (1 - u)); n.disc.position.y = .9 * (1 - u); }); return; }
+    const x = X(s), z = Z(s); await tween(quick ? .12 : .42, u => { o.body.rotation.z = .07 * u * Math.sin(u * 40); }); const n = put(); shatter(x, 1.3, z, o.side, 0, 0); if (!quick) { ringDust(x, z, 10, .6); orbit.shake = .16; act(n, 'attack', true, .05, 1.3); }
+    await tween(.22, u => n.body.scale.setScalar(BIG * (.7 + .3 * ease(u)))); await wait(quick ? .05 : .5); act(n, 'idle', false, .2);
+  };
+  API.move = async function (from, to, fight, x, more) { if (more && more.flip) await API.flip(from, more.flip, fight !== 'day'); if (more && more.ep) await retreat(more.cap, to); await moveOne(from, to, fight); if (more && more.rook) await vault(...more.rook); if (more && more.promo) await API.promote(to, more.promo); };
   const moveOne = async function (from, to, fight) { const war = !flat && pieces.has(to) && fight && fight !== 'nhanh'; if (war) mood('danh'); try { await perform(from, to, fight); } finally { API.speed = 1; if (war) mood('choi'); } };
   async function perform(from, to, fight) {
     const o = pieces.get(from), v = pieces.get(to), x = X(to), z = Z(to), p = o.root.position; pieces.delete(from); pieces.set(to, o); foe = v || null;
@@ -549,7 +559,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (show === t) { show = null; say(0); cine.all = false; unshot(); calm(); mood('choi'); API.onCine && API.onCine(false); }
   };
   // Cả đội gục xuống, lan dần từ chỗ Tướng
-  function collapse(s, k) { const K = k ? k.root.position : new V3(0, 0, s * ZK); for (const o of men(s)) { if (o === k) continue; const q = o.root.position; wait(.15 + Math.hypot(q.x - K.x, q.z - K.z) * .13 + Math.random() * .25).then(() => { if (!pieces.size) return; o.actors.forEach(a => { if (a.lock === 'idle') a.lock = null; play(a, 'die', true, .12, .9 + Math.random() * .25); }); dust(q.x, q.z, 3, .9); if (o.t === 5 || o.t === 6) tween(.7, u => o.body.rotation.z = (o.t === 5 ? .16 : .1) * ease(u)); if (Math.random() < .3) snd('nga', { gain: .6 }); }); } }
+  function collapse(s, k) { const K = k ? k.root.position : new V3(0, 0, s * ZK); for (const o of men(s)) { if (o === k) continue; o.still = false; const q = o.root.position; wait(.15 + Math.hypot(q.x - K.x, q.z - K.z) * .13 + Math.random() * .25).then(() => { if (!pieces.size) return; o.actors.forEach(a => { if (a.lock === 'idle') a.lock = null; play(a, 'die', true, .12, .9 + Math.random() * .25); }); dust(q.x, q.z, 3, .9); if (o.t === 5 || o.t === 6) tween(.7, u => o.body.rotation.z = (o.t === 5 ? .16 : .1) * ease(u)); if (Math.random() < .3) snd('nga', { gain: .6 }); }); } }
   // Kết trận: Tướng thua khuỵu ngã; bại trận thì trời tối, mưa sấm, quân tan; thắng thì quân mình reo hò
   API.ending = async function (win, sad) {
     if (flat) { mood(sad ? 'thua' : 'thang'); return; } const L = -win, t = show = { cut: false }, on = () => show === t && !t.cut, k = king(L), w = king(win), K = k ? k.root.position : new V3(0, 0, L * ZK); cine.all = true; mood(sad ? 'thua' : 'danh'); API.onCine && API.onCine(true);
@@ -568,7 +578,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     dt = Math.min(dt, .1); if (slowT > 0) slowT -= dt; const d = dt * API.speed * (slowT > 0 ? slowK : 1); time += dt;
     for (const w of tweens.slice()) { w.t += d; const u = Math.min(1, w.t / w.dur); w.fn(u); if (u >= 1) { const i = tweens.indexOf(w); if (i >= 0) tweens.splice(i, 1); w.done(); } }
     if (!flat) for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) { const r = o.root.position, w = o.moving ? 0 : wadeY(r.z) - Math.min(0, r.y), y = o.body.position.y; o.body.position.y = Math.abs(w - y) < .002 ? w : y + (w - y) * Math.min(1, d * 14); if (y > -.4 && o.body.position.y <= -.4) { splash(r.x, r.z); splash(r.x, r.z); } }
-    if (!flat) for (const o of pieces.values()) for (const a of o.actors) a.mixer.update(d);
+    if (!flat) for (const o of pieces.values()) if (!o.still) for (const a of o.actors) a.mixer.update(d);
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }

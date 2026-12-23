@@ -1,6 +1,6 @@
 # Đánh Cờ 3D
 
-Cờ tướng 3D trên chiến trường và cờ vua 3D trong đại sảnh phù thuỷ: https://danhco.tanninh.id.vn (cờ vua: `?co=vua`). Đánh với máy, hai người chung máy, hoặc mời bạn qua link.
+Cờ tướng 3D trên chiến trường và cờ vua 3D trong đại sảnh phù thuỷ: https://danhco.tanninh.id.vn (cờ úp: `?co=up`, cờ vua: `?co=vua`). Đánh với máy, hai người chung máy, hoặc mời bạn qua link.
 
 - `game/`: trang tĩnh (GitHub Pages). `server/server.js`: phòng chơi qua mạng, cổng 8108.
 - `npm test`: kiểm luật rồi chơi thật bằng trình duyệt ẩn.

@@ -1,0 +1,40 @@
+// node tools/play-up.cjs [link] : chơi thật cờ tướng úp bằng chuột trong trình duyệt. Không có link thì tự mở máy chủ tĩnh + phòng chơi ở cổng tạm.
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process'),X=require('../game/up.js');
+const {chromium}=require(os.homedir()+'/projects/seal-strike/tools/node_modules/playwright-core');
+const root=path.join(__dirname,'../game'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'},out=path.join(__dirname,'../evidence/');
+const live=process.argv[2];let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'ĐẠT ':'SAI ',n,x)};
+const d=os.homedir()+'/.cache/ms-playwright/chromium-1254',exe=d+'/'+fs.readdirSync(d,{recursive:true}).find(x=>/chrome-linux[^/]*\/chrome$/.test(x));
+(async()=>{let srv,ws,base=live,q='';
+ if(!live){srv=http.createServer((r,s)=>{let f=decodeURIComponent(r.url.split('?')[0]);if(f==='/')f='/index.html';fs.readFile(root+f,(e,b)=>{s.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});s.end(b)})});await new Promise(r=>srv.listen(0,'127.0.0.1',r));ws=spawn(process.execPath,[path.join(__dirname,'../server/server.js'),'--port','8197'],{stdio:'inherit'});base=`http://127.0.0.1:${srv.address().port}/`;q='ws='+encodeURIComponent('ws://127.0.0.1:8197')}
+ const b=await chromium.launch({executablePath:exe,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ const errs=[],open=async(o,u)=>{const c=await b.newContext(o),p=await c.newPage();p.setDefaultTimeout(120000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>/âm thanh/.test(m.text())&&errs.push(m.text()));p.on('response',r=>r.status()>=400&&errs.push(r.status()+' '+r.url()));await p.goto(u);await p.waitForFunction(()=>game.state.ready||game.err);return p};
+ const st=p=>p.evaluate(()=>game.state),adv=async(p,s)=>p.evaluate(async s=>{for(let i=0;i<s*60;i++){game.step(1);if(i%10===0)await new Promise(r=>setTimeout(r))}},s);
+ const click=async(p,s)=>{const a=await p.evaluate(s=>game.at(s),s);await p.mouse.click(a[0],a[1])},shot=async(p,n)=>{await p.evaluate(()=>game.draw());await p.screenshot({path:out+n,timeout:180000})};
+ const go=async(p,m)=>{await click(p,X.from(m));const s=await st(p);await click(p,X.to(m));return s};
+ const until=async(p,f,n=60)=>{for(let i=0;i<n;i++){await adv(p,1);if(f(await st(p)))return true;await p.waitForTimeout(120)}return false};
+ // bỏ qua phim mở màn bằng cách chạm màn hình như người chơi
+ const skip=async p=>{const film=await p.evaluate(()=>document.body.classList.contains('film'));if(film){const v=p.viewportSize();await p.mouse.click(v.width/2,v.height/2)}for(let i=0;i<20&&(await p.evaluate(()=>document.body.classList.contains('film')||game.state.busy));i++)await adv(p,.5);return film};
+ try{
+  const U=base+'?manual&dep&co=up'+(q?'&'+q:''),mv=(a,b)=>a*90+b;let p=await open({viewport:{width:1920,height:1080}},U);await adv(p,.5);await shot(p,'u1-menu.png');
+  ok('nút cờ úp đang chọn',await p.evaluate(()=>document.getElementById('gUp').classList.contains('on')&&CO==='up'));
+  await p.click('[data-go=may]');await p.click('#levels button:nth-child(2)');await p.click('#start');await adv(p,1);ok('có phim mở màn, chạm là bỏ qua',await skip(p));await adv(p,1);await shot(p,'u2-ban.png');
+  let s=await st(p);ok('30 quân úp, 2 tướng ngửa',(s.fen.match(/x/gi)||[]).length===30,s.fen);
+  await click(p,54);s=await st(p);ok('quân úp đi theo vai của ô (tốt)',s.sel===54&&s.tg.join()==='45',JSON.stringify(s.tg));await click(p,45);ok('máy trả lời',await until(p,s=>s.moves.length===2&&!s.busy));s=await st(p);ok('hai quân đã lật',s.moves.every(m=>X.flip(m)>0)&&(s.fen.match(/x/gi)||[]).length<=28,s.fen);await shot(p,'u3-lat.png');
+  const m0=s.moves[0];await p.click('#bUndo');s=await st(p);ok('đi lại thì quân úp trở lại',s.moves.length===0&&(s.fen.match(/x/gi)||[]).length===30);await go(p,mv(54,45));await until(p,s=>s.moves.length===2&&!s.busy);ok('đi lại nước cũ vẫn ra quân cũ',(await st(p)).moves[0]===m0);
+  await p.click('#bFlat');await adv(p,1.5);await shot(p,'u4-phang.png');await p.click('#bMenu');await p.click('#menu [data-help]');await shot(p,'u5-cachchoi.png');ok('cách chơi có phần cờ úp',await p.evaluate(()=>!!document.querySelector('#help .cu').offsetHeight&&!!document.querySelector('#help .ct').offsetHeight&&!document.querySelector('#help .cv').offsetHeight));
+  await p.reload();await p.waitForFunction(()=>game.state.ready);await p.click('#resume');await adv(p,1);s=await st(p);ok('đánh tiếp ván dở giữ đúng quân',s.moves[0]===m0&&s.moves.length>=2);await p.context().close();
+  // Ván trọn vẹn bằng nước của máy, có cảnh đánh đầy đủ
+  {const g=await open({viewport:{width:1280,height:720}},U);await g.click('[data-go=hai]');await adv(g,.5);await skip(g);let n=0,fin=null,pos=new X.Pos();const t0=Date.now();while(!(fin=pos.result())&&n<160&&Date.now()-t0<150000){const m=X.search(pos,{...X.LEVELS[pos.side>0?2:0],ms:150}).move;n++;await g.evaluate(m=>{game.perform(m)},m);if(!await until(g,s=>s.moves.length===n&&!s.busy,45))break;pos=new X.Pos();for(const x of (await st(g)).moves)pos.make(x)}
+  s=await st(g);const dbg=await g.evaluate(()=>[GFX.info(),game.err]);ok(`ván ${n} nước khớp luật, số quân 3D đúng`,s.fen===pos.fen()&&dbg[0].pieces===pos.b.filter(x=>x).length&&!dbg[1],JSON.stringify([fin,dbg,s.fen]));await adv(g,2);await shot(g,'u6-late.png');await g.context().close()}
+  // Phòng: máy chủ giữ bí mật, người mở nhầm trang cờ tướng thì tự sang cờ úp
+  const nghe=pg=>{const L=[];pg.on('websocket',w=>w.on('framereceived',f=>L.push(String(f.payload))));return L};
+  const A=await open({viewport:{width:1280,height:720}},U+'&lite'),LA=nghe(A);await A.click('[data-go=mang]');await A.fill('#name','Hoon');await A.click('#start');await A.waitForFunction(()=>game.state.code&&!document.getElementById('room').hidden);const code=(await st(A)).code;
+  const B=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},U.replace('&co=up','')+'&phong='+code),LB=nghe(B);await B.fill('#name','Bạn');await B.click('#start');await B.waitForFunction(()=>window.CO==='up'&&window.game&&game.state.mode==='mang'&&document.getElementById('title').hidden,null,{timeout:90000});ok('link phòng tự chuyển sang cờ úp',true);await A.waitForFunction(()=>document.getElementById('title').hidden);await adv(A,1);await adv(B,1);await skip(A);await skip(B);
+  // pháo đỏ ăn mã đen đang úp: đỏ biết là quân gì, đen không
+  await go(A,mv(64,1));ok('phòng: đỏ ăn quân úp, đen thấy',await until(B,s=>s.moves.length===1&&!s.busy));await until(A,s=>s.moves.length===1&&!s.busy);const a=(await st(A)).moves[0],b2=(await st(B)).moves[0];ok('chỉ bên ăn biết quân bị ăn',X.cap(a)>0&&X.cap(b2)===0&&X.flip(a)===X.flip(b2),JSON.stringify([a,b2]));
+  ok('hai bên thấy khác nhau trên thanh tên',!/\?/.test(await A.textContent('#me .lost'))&&/\?/.test(await B.textContent('#foe .lost')));await shot(A,'u7-phong.png');await shot(B,'u8-phone.png');
+  ok('máy chủ không gửi lộ quân úp',!LB.concat(LA).some(x=>/deal/.test(x)));await go(B,mv(27,36));ok('phòng: đen đi, đỏ thấy',await until(A,s=>s.moves.length===2&&!s.busy));await until(B,s=>s.moves.length===2&&!s.busy);
+  await B.reload();await B.waitForFunction(()=>window.game&&game.state.mode==='mang'&&game.state.moves.length===2);ok('tải lại trang vào đúng ván cũ',(await st(B)).moves[0]===b2);await B.click('#bMenu');await B.click('#mResign');await adv(B,1);await B.waitForFunction(()=>game.state.over);await adv(B,.5);ok('hết ván thì lộ quân bị ăn',!/\?/.test(await B.textContent('#foe .lost')),await B.textContent('#foe .lost'));
+  ok('trang không có lỗi',!errs.length&&!(await A.evaluate(()=>game.err))&&!(await B.evaluate(()=>game.err)),errs.slice(0,5).join(' | '));
+ }catch(e){bad++;console.log('HỎNG',e.message.slice(0,600),errs.slice(0,5))}finally{await b.close();srv&&srv.close();ws&&ws.kill()}
+ console.log(bad?bad+' LỖI':'TẤT CẢ ĐẠT');process.exit(bad?1:0)})();

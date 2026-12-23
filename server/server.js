@@ -1,18 +1,19 @@
 // Máy chủ phòng chơi: tự kiểm luật, giữ nước đi, cho vào lại phòng bằng mã bí mật của từng người. node server/server.js --port 8108
 'use strict';
 const http = require('http'), crypto = require('crypto'), { WebSocketServer } = require('ws');
-const XQ = require('../game/xiangqi.js'), CV = require('../game/chess.js');
+const XQ = require('../game/xiangqi.js'), CV = require('../game/chess.js'), CU = require('../game/up.js');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = +arg('port', 8108), HOST = arg('host', '127.0.0.1'), TTL = +arg('ttl', 30 * 60e3), MAX = 300;
-const GAMES = { tuong: () => new XQ.Pos(), vua: () => new CV.Pos() };
+const GAMES = { tuong: () => new XQ.Pos(), vua: () => new CV.Pos(), up: () => new CU.Pos() };
 const rooms = new Map(), AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const code = () => { let c; do c = Array.from(crypto.randomBytes(5), b => AB[b % AB.length]).join(''); while (rooms.has(c)); return c; };
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Khách';
 const send = (ws, o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 function state(r) {
-  for (const s of [1, -1]) { const p = r.p[s]; if (p) send(p.ws, { t: 'state', code: r.code, game: r.game, no: r.no, you: s, moves: r.moves, names: { 1: r.p[1] && r.p[1].name, '-1': r.p[-1] && r.p[-1].name }, on: { 1: !!(r.p[1] && r.p[1].ws), '-1': !!(r.p[-1] && r.p[-1].ws) }, over: r.over, draw: r.draw, again: r.again }); }
+  for (const s of [1, -1]) { const p = r.p[s]; if (p) send(p.ws, { t: 'state', code: r.code, game: r.game, no: r.no, you: s, moves: r.deal ? CU.view(r.moves, s) : r.moves, deal: r.over && r.deal || undefined, names: { 1: r.p[1] && r.p[1].name, '-1': r.p[-1] && r.p[-1].name }, on: { 1: !!(r.p[1] && r.p[1].ws), '-1': !!(r.p[-1] && r.p[-1].ws) }, over: r.over, draw: r.draw, again: r.again }); }
 }
-function start(r) { r.pos = GAMES[r.game](); r.moves = []; r.over = null; r.draw = 0; r.again = 0; r.no++; }
+function start(r) { r.pos = GAMES[r.game](); r.deal = r.game === 'up' ? CU.deal(() => crypto.randomInt(2 ** 32) / 2 ** 32) : null; // cờ úp: chỉ máy chủ biết quân úp là gì
+  r.moves = []; r.over = null; r.draw = 0; r.again = 0; r.no++; }
 function on(ws, m) {
   const r = ws.room, s = ws.side;
   if (m.t === 'create') {
@@ -29,7 +30,7 @@ function on(ws, m) {
   if (!r) return; r.at = Date.now();
   if (m.t === 'move') {
     if (r.over || !r.p[-s] || r.pos.side !== s || !Number.isInteger(m.m) || m.n !== r.moves.length || !r.pos.isLegal(m.m)) return state(r);
-    r.pos.make(m.m); r.moves.push(m.m); r.draw = 0; r.over = r.pos.result(); return state(r);
+    const k = r.deal ? r.pos.fill(m.m, r.deal) : m.m; r.pos.make(k); r.moves.push(k); r.draw = 0; r.over = r.pos.result(); return state(r);
   }
   if (m.t === 'resign' && !r.over && r.p[-s]) { r.over = { win: -s, why: 'chiuthua' }; return state(r); }
   if (m.t === 'draw' && !r.over && r.p[-s]) { if (r.draw === -s) r.over = { win: 0, why: 'thoathuan' }; else r.draw = s; return state(r); }
