@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#9aa7ad"><script src="../vendor/three.js"></script><script>
+// ?m=linh,vua&c=idle,walk,attack,die : mỗi hàng một mẫu, mỗi động tác 3 thời điểm
+const q=new URLSearchParams(location.search),M=q.get('m').split(','),C=(q.get('c')||'idle,walk,run,attack,hit,die').split(',');
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x9aa7ad);s.add(new THREE.HemisphereLight(0xffffff,0x777766,2.2));const d=new THREE.DirectionalLight(0xffffff,2.5);d.position.set(3,6,5);s.add(d);
+const T=q.get('t')?q.get('t').split(',').map(Number):[.15,.45,.8],W=C.length*T.length,SX=1.7,SY=2.6,yaw=+(q.get('yaw')||.6);
+const h=M.length*SY,w=W*SX,a=innerWidth/innerHeight,H=Math.max(h,w/a);const cam=new THREE.OrthographicCamera(-H*a/2,H*a/2,H/2,-H/2,-50,100);cam.position.set(w/2-SX/2,-(h/2)+SY-.3,20);
+(async()=>{const L=new THREE.GLTFLoader();window.info=[];for(let i=0;i<M.length;i++){const g=await L.loadAsync('../models/'+M[i]+'.glb');info.push([M[i],g.animations.map(x=>[x.name,+x.duration.toFixed(2)])]);
+let n=0;for(const c of C)for(const t of T){const o=THREE.SkeletonUtils.clone(g.scene),p=new THREE.Group();p.add(o);p.position.set(n++*SX,-i*SY,0);p.rotation.y=yaw;s.add(p);const k=g.animations.find(x=>x.name===c);if(k){const m=new THREE.AnimationMixer(o);m.clipAction(k).play();m.setTime(k.duration*t)}}}
+r.render(s,cam);window.done=1})().catch(e=>{window.done='LOI '+e})
+</script>

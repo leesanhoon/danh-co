@@ -1,0 +1,155 @@
+# blender -b --python tools/rig_people.py -- <ten|all> : gắn xương + chuyển động tác Quaternius sang mẫu mint.gg, xuất game/models/<ten>.glb
+import bpy, sys, os, math
+from mathutils import Vector, Matrix, Quaternion
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UAL = ROOT + '/assets-src/ual/glTF/AnimationLibrary_Godot_Standard.gltf'
+# Khớp theo toạ độ Blender: x ngang (phải của nhân vật = x âm), y trước = âm, z cao. weapon: hộp chứa vũ khí cứng theo tay phải.
+CFG = {
+ 'linh': dict(src='ancient-chinese-warrior', tris=9000, hold=True,
+   hips=(0,.02,.0), chest=(0,.03,.30), neck=(0,.02,.52), head=(0,.0,.60), top=(0,.0,.88),
+   shR=(-.20,.03,.43), elR=(-.29,.0,.20), haR=(-.33,-.17,.13), shL=(.20,.03,.43), elL=(.31,.03,.16), haL=(.34,-.05,-.12),
+   hipR=(-.12,.03,-.08), knR=(-.16,.02,-.48), anR=(-.19,.05,-.84), hipL=(.12,.03,-.08), knL=(.17,.02,-.48), anL=(.20,.05,-.84),
+   weapon=lambda v: v.x < -.315 and (v.z > .19 or v.z < .07),
+   belt=lambda v: v.x > .26 and v.z < .22 and (v.y < -.15 or v.y > .10)),
+ 'vua': dict(src='chinese-emperor', tris=9000, hold=False,
+   hips=(0,.0,.0), chest=(0,.0,.28), neck=(0,.02,.52), head=(0,.02,.60), top=(0,.0,.93),
+   shR=(-.20,.03,.46), elR=(-.36,.0,.20), haR=(-.48,-.08,-.10), shL=(.20,.03,.46), elL=(.36,.0,.20), haL=(.48,-.08,-.10),
+   hipR=(-.11,.02,-.08), knR=(-.13,.0,-.48), anR=(-.145,.04,-.84), hipL=(.11,.02,-.08), knL=(.13,.0,-.48), anL=(.145,.04,-.84),
+   weapon=None),
+ 'si': dict(src='anime-wuxia-swordsman', tris=9000, hold=False,
+   hips=(0,.0,.02), chest=(0,.0,.32), neck=(0,.02,.59), head=(0,.0,.67), top=(0,.0,.92),
+   shR=(-.175,.01,.51), elR=(-.30,.01,.23), haR=(-.40,-.05,-.0), shL=(.175,.01,.51), elL=(.30,.01,.23), haL=(.40,-.05,-.0),
+   hipR=(-.10,.02,-.04), knR=(-.15,.0,-.44), anR=(-.19,.04,-.83), hipL=(.10,.02,-.04), knL=(.15,.0,-.44), anL=(.19,.04,-.83),
+   weapon=None, belt=lambda v: v.x > .33 and v.z < -.14),
+}
+BONES = [('hips','hips','chest',None),('chest','chest','neck','hips'),('neck','neck','head','chest'),('head','head','top','neck')]
+for s in 'RL': BONES += [('arm'+s,'sh'+s,'el'+s,'chest'),('fore'+s,'el'+s,'ha'+s,'arm'+s),('hand'+s,'ha'+s,None,'fore'+s),
+                         ('thigh'+s,'hip'+s,'kn'+s,'hips'),('shin'+s,'kn'+s,'an'+s,'thigh'+s),('foot'+s,'an'+s,None,'shin'+s)]
+MAP = {'hips':'DEF-hips','chest':'DEF-spine.003','neck':'DEF-neck','head':'DEF-head'}
+for s in 'RL': MAP.update({'arm'+s:'DEF-upper_arm.'+s,'fore'+s:'DEF-forearm.'+s,'hand'+s:'DEF-hand.'+s,'thigh'+s:'DEF-thigh.'+s,'shin'+s:'DEF-shin.'+s,'foot'+s:'DEF-foot.'+s})
+CLIPS = [('idle','Idle_Loop',15),('walk','Walk_Loop',24),('run','Jog_Fwd_Loop',24),('attack','Sword_Attack',24),('hit','Hit_Chest',24),('die','Death01',24),('sit','Sitting_Idle_Loop',15)]
+
+def seg(p, a, b):
+    d = b - a; t = max(0, min(1, (p - a).dot(d) / d.length_squared)); return (p - a - d * t).length
+
+def build(name):
+    c = CFG[name]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
+    bpy.ops.import_scene.gltf(filepath=UAL)
+    src = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
+    for o in list(bpy.data.objects):
+        if o.type == 'MESH': bpy.data.objects.remove(o)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f"{ROOT}/assets-src/mint/{c['src']}.glb")
+    ob = [o for o in set(bpy.data.objects) - before if o.type == 'MESH'][0]
+    ob.parent = None if not ob.parent else ob.parent
+    mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # Hàn các đỉnh trùng ở đường nối UV, nếu không áo giáp rách khi cử động
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
+    if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bpy.ops.object.shade_smooth()
+    n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if n > c['tris']:
+        m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = c['tris'] / n; bpy.ops.object.modifier_apply(modifier='d')
+    J = {k: Vector(v) for k, v in c.items() if isinstance(v, tuple)}
+    ad = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name, ad); sc.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT'); segs = {}
+    for b, h, t, par in BONES:
+        e = ad.edit_bones.new(b); e.head = J[h]
+        e.tail = J[t] if t else J[h] + (Vector((0, -.13, -.06)) if b.startswith('foot') else (J[h] - J['el' + b[-1]]).normalized() * .09)
+        if par: e.parent = ad.edit_bones[par]
+        segs[b] = (e.head.copy(), e.tail.copy())
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Trọng số theo khoảng cách tới xương, có luật bên trái/phải và trên/dưới để không kéo nhầm
+    vg = {b: ob.vertex_groups.new(name=b) for b in segs}; W = []
+    for v in ob.data.vertices:
+        p = v.co; w = {}
+        if c['weapon'] and c['weapon'](p): W.append({'handR': 1.0}); continue
+        if c.get('belt') and c['belt'](p): W.append({'hips': 1.0}); continue
+        for b, (a, t) in segs.items():
+            s = b[-1] if b[-1] in 'RL' and b != 'head' else None; d = seg(p, a, t)
+            mid = J['hips'].x
+            if s and (p.x - mid) * (-1 if s == 'R' else 1) < -.03: continue
+            if b.startswith(('arm', 'fore', 'hand')):
+                # chỉ nhận đỉnh nằm ngoài đường nối vai - hông
+                lim = abs(J['sh' + s].x - mid) * (.86 if p.z > J['el' + s].z else 1.12)
+                if abs(p.x - mid) < lim: continue
+                d *= .8
+            if b.startswith(('thigh', 'shin', 'foot')) and p.z > J['hip' + s].z + .06: continue
+            if b in ('hips', 'chest'): d *= .62
+            if b == 'hips' and p.z < J['knR'].z + .08: continue
+            w[b] = 1 / max(d, .012) ** 5
+        if not w: w = {'hips': 1}
+        W.append(w)
+    # làm mượt qua cạnh
+    nb = [[] for _ in W]
+    for e in ob.data.edges: a, b = e.vertices; nb[a].append(b); nb[b].append(a)
+    def norm(w):
+        t = sorted(w.items(), key=lambda x: -x[1])[:4]; s = sum(x for _, x in t); return {k: x / s for k, x in t if x / s > .01}
+    W = [norm(w) for w in W]; rigid = [bool((c['weapon'] and c['weapon'](v.co)) or (c.get('belt') and c['belt'](v.co))) for v in ob.data.vertices]
+    for _ in range(5):
+        N = []
+        for i, w in enumerate(W):
+            if rigid[i] or not nb[i]: N.append(w); continue
+            a = {k: x * .5 for k, x in w.items()}
+            for j in nb[i]:
+                for k, x in W[j].items(): a[k] = a.get(k, 0) + .5 * x / len(nb[i])
+            N.append(norm(a))
+        W = N
+    for i, w in enumerate(W):
+        for k, x in w.items(): vg[k].add([i], x, 'REPLACE')
+    ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig; ob.name = name + '_mesh'
+    # Chuyển động tác: quay theo hệ thế giới, bù chênh lệch tư thế nghỉ
+    sm = src.matrix_world.to_3x3().normalized()
+    rs = {b: (sm @ src.data.bones[MAP[b]].matrix_local.to_3x3()).normalized() for b in segs}
+    rt = {b: ad.bones[b].matrix_local.copy() for b in segs}
+    sd = {}
+    for b in segs:
+        kid = {'hips': 'chest', 'chest': 'neck', 'neck': 'head'}.get(b) or {'arm': 'fore', 'fore': 'hand', 'thigh': 'shin', 'shin': 'foot'}.get(b[:-1], '') + b[-1]
+        if kid in MAP: sd[b] = ((src.matrix_world @ src.data.bones[MAP[kid]].head_local) - (src.matrix_world @ src.data.bones[MAP[b]].head_local)).normalized()
+    A = {}
+    for b in segs:
+        if b in sd and not b.startswith(('hips', 'chest', 'neck')): A[b] = (rt[b].to_3x3() @ Vector((0, 1, 0))).rotation_difference(sd[b]).to_matrix()
+        elif b.startswith('hand'): A[b] = A['fore' + b[-1]]
+        else: A[b] = Matrix.Identity(3)
+    hipS = (src.matrix_world @ src.data.bones['DEF-hips'].head_local); k = (J['hips'].z + .95) / hipS.z
+    rig.animation_data_create(); src.animation_data_create()
+    for tr in list(src.animation_data.nla_tracks): src.animation_data.nla_tracks.remove(tr)
+    acts = {a.name.split('.')[0] if a.name not in [c[1] for c in CLIPS] else a.name: a for a in bpy.data.actions}
+    for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+    for clip, sname, fps in CLIPS:
+        a = bpy.data.actions.get(sname) or next(x for x in bpy.data.actions if x.name.startswith(sname))
+        src.animation_data.action = a
+        if hasattr(src.animation_data, 'action_slot') and a.slots: src.animation_data.action_slot = a.slots[0]
+        f0, f1 = a.frame_range; dur = (f1 - f0) / sc.render.fps; cnt = max(2, round(dur * fps)); act = bpy.data.actions.new(clip); rig.animation_data.action = act
+        for i in range(cnt + 1):
+            f = f0 + (f1 - f0) * i / cnt; sc.frame_set(int(f), subframe=f - int(f)); G = {}
+            for b, _, _, par in BONES:
+                R = (sm @ src.pose.bones[MAP[b]].matrix.to_3x3()).normalized() @ rs[b].inverted() @ A[b] @ rt[b].to_3x3()
+                base = G[par] @ rt[par].inverted() @ rt[b] if par else rt[b]
+                # lính cầm giáo: tay phải giữ nguyên thế cầm khi đứng/đi; đi đứng bớt vung
+                if c['hold'] and b in ('armR', 'foreR', 'handR') and clip in ('idle', 'walk', 'run', 'hit', 'sit'): R = base.to_3x3()
+                loc = base.translation.copy()
+                if not par: loc += ((src.matrix_world @ src.pose.bones['DEF-hips'].head) - hipS) * k
+                G[b] = Matrix.Translation(loc) @ R.normalized().to_4x4()
+                pb = rig.pose.bones[b]; q = (base.inverted() @ G[b]); r = q.to_quaternion()
+                if i and r.dot(pb.rotation_quaternion) < 0: r.negate()
+                pb.rotation_quaternion = r; T = i * sc.render.fps / fps
+                pb.keyframe_insert('rotation_quaternion', frame=T)
+                if not par: pb.location = q.translation; pb.keyframe_insert('location', frame=T)
+        tr = rig.animation_data.nla_tracks.new(); tr.name = clip; s = tr.strips.new(clip, 0, act); s.name = clip
+        if hasattr(s, 'action_slot') and act.slots: s.action_slot = act.slots[0]
+        rig.animation_data.action = None
+    bpy.data.objects.remove(src)
+    for a in list(bpy.data.actions):
+        if a.name not in [x[0] for x in CLIPS]: bpy.data.actions.remove(a)
+    for im in bpy.data.images:
+        if im.size[0] > 1024: im.scale(1024, 1024)
+    bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); ob.select_set(True)
+    os.makedirs(ROOT + '/game/models', exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/game/models/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
+        export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
+    print('XONG', name, os.path.getsize(f'{ROOT}/game/models/{name}.glb') // 1024, 'KB')
+w = sys.argv[sys.argv.index('--') + 1:]
+for n in (CFG if w == ['all'] else w): build(n)

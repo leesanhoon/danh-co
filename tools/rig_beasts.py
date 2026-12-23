@@ -1,0 +1,149 @@
+# blender -b --python tools/rig_beasts.py -- <ngua|voi|xe|phao|all> : gắn xương + động tác tự viết, xuất game/models/<ten>.glb
+import bpy, sys, os, math
+from mathutils import Vector, Matrix, Quaternion
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FPS = 24
+S, C, PI = math.sin, math.cos, math.pi
+# Đầu quay về y âm. leg: (x, [(y,z) hông/vai, gối, cổ chân, bàn chân])
+CFG = {
+ 'ngua': dict(src='saddled-riding-horse', tris=8000, body=((0,.72,.22),(0,-.30,.22)),
+   neck=((0,-.36,.28),(0,-.60,.58)), head=((0,-.60,.60),(0,-.88,.40)), tail=((0,.84,.24),(0,.92,-.62)), trunk=None,
+   F=(.12,[(-.28,.05),(-.16,-.38),(-.15,-.66),(-.20,-.84)]), B=(.12,[(.68,.05),(.72,-.30),(.76,-.64),(.70,-.84)]), legtop=-.05,
+   headlim=lambda p: p.y < -.42 and p.z > .12, taillim=lambda p: p.y > .80 and abs(p.x) < .07 and (p.z < -.32 or p.y > .86)),
+ 'voi': dict(src='war-elephant', tris=9000, body=((0,.72,.12),(0,-.20,.12)),
+   neck=((0,-.22,.22),(0,-.40,.25)), head=((0,-.40,.25),(0,-.66,.12)), tail=None, trunk=[(-.66,.08),(-.68,-.18),(-.67,-.42),(-.55,-.72)],
+   F=(.20,[(-.10,-.05),(-.06,-.42),(-.05,-.72),(-.09,-.90)]), B=(.20,[(.66,-.05),(.66,-.42),(.70,-.72),(.66,-.90)]), legtop=-.25,
+   headlim=lambda p: p.y < -.30, taillim=None),
+}
+def seg(p, a, b):
+    d = b - a; t = max(0, min(1, (p - a).dot(d) / d.length_squared)); return (p - a - d * t).length
+def load(src, tris):
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS
+    bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/mint/{src}.glb')
+    ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]; mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
+    if ob.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
+    n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if n > tris: m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = tris / n; bpy.ops.object.modifier_apply(modifier='d')
+    return ob
+def armature(name, bones):
+    ad = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name, ad); bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+    for b, h, t, par in bones:
+        e = ad.edit_bones.new(b); e.head = h; e.tail = t
+        if par: e.parent = ad.edit_bones[par]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+    return rig
+def bind(ob, rig, W):
+    for b in rig.data.bones: ob.vertex_groups.new(name=b.name)
+    for i, w in enumerate(W):
+        for k, x in w.items(): ob.vertex_groups[k].add([i], x, 'REPLACE')
+    ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
+def clip(rig, name, dur, fn, n=16):
+    """fn(u) -> {xương: (góc quanh trục ngang thế giới, góc nghiêng quanh trục dọc y, (dx,dy,dz))}; góc dương = đầu xương phía dưới đưa ra trước"""
+    rig.animation_data_create(); act = bpy.data.actions.new(name); rig.animation_data.action = act
+    for i in range(n + 1):
+        pose = fn(i / n)
+        for pb in rig.pose.bones:
+            ax, ay, mv = (tuple(pose.get(pb.name, (0,))) + (0, (0, 0, 0)))[:3] if len(pose.get(pb.name, (0,))) < 3 else pose[pb.name]
+            if not isinstance(mv, tuple): mv = (0, 0, 0)
+            R = pb.bone.matrix_local.to_3x3(); Q = Matrix.Rotation(ay, 3, 'Y') @ Matrix.Rotation(-ax, 3, 'X')
+            pb.rotation_quaternion = (R.inverted() @ Q @ R).to_quaternion(); pb.location = R.inverted() @ Vector(mv)
+            T = i / n * dur * FPS; pb.keyframe_insert('rotation_quaternion', frame=T)
+            if any(mv) or pb.name == 'root': pb.keyframe_insert('location', frame=T)
+    tr = rig.animation_data.nla_tracks.new(); tr.name = name; s = tr.strips.new(name, 0, act); s.name = name
+    if hasattr(s, 'action_slot') and act.slots: s.action_slot = act.slots[0]
+    rig.animation_data.action = None
+def out(name, rig, ob):
+    for im in bpy.data.images:
+        if im.size[0] > 1024: im.scale(1024, 1024)
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
+    if rig: rig.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f'{ROOT}/game/models/{name}.glb', use_selection=True, export_format='GLB', export_animation_mode='NLA_TRACKS',
+        export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
+    print('XONG', name, os.path.getsize(f'{ROOT}/game/models/{name}.glb') // 1024, 'KB')
+def ease(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
+def beast(name):
+    c = CFG[name]; ob = load(c['src'], c['tris']); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
+        ('neck', V(c['neck'][0]), V(c['neck'][1]), 'body'), ('head', V(c['head'][0]), V(c['head'][1]), 'neck')]
+    for e in 'FB':
+        x, P = c[e]
+        for s, sg in (('R', -1), ('L', 1)):
+            pts = [V((x * sg, y, z)) for y, z in P]
+            for i, k in enumerate(('up', 'lo', 'ft')): bones.append((k + e + s, pts[i], pts[i + 1], 'body' if i == 0 else ('up', 'lo')[i - 1] + e + s))
+    if c['tail']: bones.append(('tail', V(c['tail'][0]), V(c['tail'][1]), 'body'))
+    if c['trunk']:
+        P = [V((0, y, z)) for y, z in c['trunk']]
+        for i in range(3): bones.append((f't{i}', P[i], P[i + 1], 'head' if i == 0 else f't{i-1}'))
+    rig = armature(name, bones); sg = {b: (h, t) for b, h, t, _ in bones}; W = []
+    ym = (c['F'][1][0][0] + c['B'][1][0][0]) / 2
+    for v in ob.data.vertices:
+        p = v.co; w = {}
+        if c['taillim'] and c['taillim'](p): W.append({'tail': 1}); continue
+        if c['headlim'](p):
+            for b in ['neck', 'head'] + (['t0', 't1', 't2'] if c['trunk'] and abs(p.x) < .10 and p.y < (-.40 if p.z < -.5 else -.5) and p.z < .06 and not (p.z < -.33 and p.y < -.71) else []): w[b] = 1 / max(seg(p, *sg[b]), .02) ** 5
+            if p.y > c['neck'][0][1] - .1: w['body'] = 1 / max(seg(p, *sg['body']), .02) ** 5
+        elif p.z < c['legtop']:
+            e, s = ('F' if p.y < ym else 'B'), ('R' if p.x < 0 else 'L')
+            for k in ('up', 'lo', 'ft'): w[k + e + s] = 1 / max(seg(p, *sg[k + e + s]), .02) ** 5
+            if name == 'voi' and abs(p.x) > .30 or p.z > c['legtop'] - .06 or (name == 'voi' and .08 < p.y < .50) or (name == 'ngua' and -.04 < p.y < .54): w = {'body': 1}
+        else: w['body'] = 1
+        t = sum(w.values()); W.append({k: x / t for k, x in w.items() if x / t > .01})
+    nb = [[] for _ in W]
+    for e in ob.data.edges: a, b = e.vertices; nb[a].append(b); nb[b].append(a)
+    for _ in range(6):
+        N = []
+        for i, w in enumerate(W):
+            a = {k: x * .5 for k, x in w.items()}
+            for j in nb[i]:
+                for k, x in W[j].items(): a[k] = a.get(k, 0) + .5 * x / len(nb[i])
+            t = sorted(a.items(), key=lambda x: -x[1])[:4]; q = sum(x for _, x in t); N.append({k: x / q for k, x in t})
+        W = N
+    bind(ob, rig, W); big = name == 'voi'
+    def trunk(d, u, k=1): d.update({f't{i}': (k * .12 * S(2 * PI * u - i * .8),) for i in range(3)} if big else {}); return d
+    def gait(ph, amp, knee, bob, pitch):
+        def f(u):
+            d = {'root': (0, 0, (0, 0, bob * abs(S(2 * PI * u)))), 'body': (pitch * S(2 * PI * u),), 'neck': (-pitch * 1.4 * S(2 * PI * u + .6),), 'tail': (-.25 - .1 * S(4 * PI * u),)}
+            for k, p in ph.items():
+                a = 2 * PI * (u + p); lift = max(0, C(a)); d['up' + k] = (amp * S(a),)
+                d['lo' + k] = ((-knee if k[0] == 'F' or big else -knee * .8) * lift,); d['ft' + k] = (-knee * .5 * lift if not big else .3 * lift,)
+            return trunk(d, u)
+        return f
+    clip(rig, 'idle', 3.0, lambda u: trunk({'root': (0, 0, (0, 0, .004 * S(2 * PI * u))), 'neck': (.05 * S(2 * PI * u),), 'head': (.05 * S(2 * PI * u + 1),), 'tail': (0, .18 * S(4 * PI * u))}, u))
+    clip(rig, 'walk', 1.6 if big else 1.1, gait({'FL': 0, 'BR': .25 if big else .05, 'FR': .5, 'BL': .75 if big else .55}, .30 if big else .42, .5 if big else .8, .012, .015))
+    clip(rig, 'run', 1.0 if big else .56, gait({'FL': 0, 'BR': .3, 'FR': .5, 'BL': .8} if big else {'FL': 0, 'FR': .12, 'BL': .5, 'BR': .62}, .42 if big else .75, .6 if big else 1.2, .03 if big else .06, .02 if big else .09))
+    def attack(u):  # chồm lên rồi giậm xuống
+        r = ease(u / .4) * (1 - ease((u - .5) / .2)); a = .42 * r if not big else .26 * r
+        d = {'body': (a, 0, (0, .05 * r, .24 * r if not big else .13 * r)), 'neck': (.15 * r,), 'head': (.1 * r,)}
+        for s, k in (('L', 1), ('R', .7)): d.update({'upF' + s: (.9 * r * k,), 'loF' + s: (-1.3 * r * k,), 'upB' + s: (-a,), 'loB' + s: (0,)})
+        if big: d.update({'t0': (.9 * r,), 't1': (.7 * r,), 't2': (.5 * r,)})
+        return d
+    clip(rig, 'attack', 1.4, attack, 28)
+    clip(rig, 'hit', .5, lambda u: {'body': (-.08 * S(PI * u),), 'neck': (.35 * S(PI * u),), 'head': (.2 * S(PI * u),)}, 10)
+    fall = .62 if big else .70
+    def die(u):  # khuỵu rồi ngã nghiêng
+        k, r = ease(u / .35), ease((u - .25) / .45); d = {'root': (0, 1.45 * r, (0, 0, -(.18 * k * (1 - r) + fall * r))), 'neck': (-.2 * k,), 'head': (-.2 * k,)}
+        for s in 'LR': d.update({'upF' + s: (.5 * k * (1 - .5 * r),), 'loF' + s: (-1.1 * k * (1 - .6 * r),), 'upB' + s: (.35 * k,), 'loB' + s: (-.6 * k * (1 - .5 * r),)})
+        return d
+    clip(rig, 'die', 1.6, die, 30); out(name, rig, ob)
+def xe():
+    ob = load('roman-war-chariot', 8000); V = Vector
+    wh = {'wF': (.235, -.175, .165), 'wB': (.74, -.115, .215)}
+    rig = armature('xe', [('root', V((0, .5, 0)), V((0, .5, .2)), None)] + [(k, V((0, y, z)), V((0, y, z + .1)), 'root') for k, (y, z, _) in wh.items()]); W = []
+    for v in ob.data.vertices:
+        p = v.co; g = 'root'
+        for k, (y, z, r) in wh.items():
+            if abs(p.x) > .235 and math.hypot(p.y - y, p.z - z) < r: g = k
+        W.append({g: 1})
+    bind(ob, rig, W)
+    clip(rig, 'run', 1.0, lambda u: {'wF': (2 * PI * u * -2,), 'wB': (2 * PI * u * -2,), 'root': (.01 * S(4 * PI * u), 0, (0, 0, .006 * abs(S(4 * PI * u))))}, 24)
+    out('xe', rig, ob)
+def phao():
+    ob = load('old-iron-cannon', 7000); rig = armature('phao', [('root', Vector((0, .2, -.3)), Vector((0, .2, -.1)), None)]); bind(ob, rig, [{'root': 1} for _ in ob.data.vertices])
+    def fire(u): k = ease(u / .06) * (1 - ease((u - .2) / .7)); return {'root': (-.10 * k * (1 if u < .3 else .3), 0, (0, .30 * k, 0))}
+    clip(rig, 'attack', 1.4, fire, 34); out('phao', rig, ob)
+w = sys.argv[sys.argv.index('--') + 1:]
+for n in (['ngua', 'voi', 'xe', 'phao'] if w == ['all'] else w): {'xe': xe, 'phao': phao}.get(n, lambda: beast(n))()
