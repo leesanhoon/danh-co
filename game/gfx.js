@@ -231,6 +231,10 @@ c+=mix(vec3(-.014,.004,.020),vec3(.028,.012,-.020),smoothstep(.1,.7,l));c=mix(c,
 c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(clamp(c,0.,1.),vec3(2.2)),i.a);}`, { uniforms: new Map([['uC', new THREE.Uniform(0)]]) }); } }
     const gr = new Grade(); C.addPass(new P.EffectPass(cam, bl, tm, gr)); C.addPass(new P.EffectPass(cam, new P.SMAAEffect({ preset: P.SMAAPreset.HIGH }))); post = { C, ao, dof, dp, gr };
   }
+  // Mạng chập chờn hoặc máy chủ báo bận: tự tải lại từng file, tối đa 5 lần, trước khi báo lỗi
+  for (const K of [THREE.FileLoader, THREE.ImageLoader]) {
+    const load = K.prototype.load; K.prototype.load = function (url, ok, prog, bad) { let n = 0; const go = () => load.call(this, url, ok, prog, e => { if (++n > 5) return bad && bad(e); setTimeout(go, 400 * 2 ** (n - 1) + Math.random() * 300); }); return go(); };
+  }
   // ---------- Khởi tạo ----------
   API.init = async function (cv, o, onProgress) {
     opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: !(opt.lite && devicePixelRatio >= 2), powerPreference: 'high-performance' });

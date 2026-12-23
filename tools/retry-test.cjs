@@ -1,0 +1,8 @@
+// node tools/retry-test.cjs : lần tải đầu của mọi file mẫu và ảnh đều bị 503, game vẫn phải vào được
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
+const {chromium}=require(os.homedir()+'/projects/seal-strike/tools/node_modules/playwright-core');
+const root=path.join(__dirname,'../game'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'},seen={};let bad=0;
+const d=os.homedir()+'/.cache/ms-playwright/chromium-1254',exe=d+'/'+fs.readdirSync(d,{recursive:true}).find(x=>/chrome-linux[^/]*\/chrome$/.test(x));
+const srv=http.createServer((q,s)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';if(/\.(glb|hdr|webp|jpg|png)$/.test(f)&&!seen[f]){seen[f]=1;bad++;s.writeHead(503,{'cache-control':'no-store'});return s.end('ban')}fs.readFile(root+f,(e,b)=>{s.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});s.end(b)})}).listen(0,'127.0.0.1',async()=>{
+const b=await chromium.launch({executablePath:exe,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});let ok=false;
+try{const p=await b.newPage({viewport:{width:844,height:390}});await p.goto(`http://127.0.0.1:${srv.address().port}/?manual&lite`);await p.waitForFunction(()=>game.state.ready||game.err,null,{timeout:200000});const r=await p.evaluate(()=>[game.state.ready,game.err||null]);ok=r[0]&&!r[1]&&bad>0;console.log(ok?'ĐẠT':'SAI','số file bị 503 lần đầu:',bad,JSON.stringify(r))}catch(e){console.log('HỎNG',e.message.slice(0,300))}finally{await b.close();srv.close();process.exit(ok?0:1)}});
