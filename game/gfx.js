@@ -621,7 +621,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     }
     const at = r => new V3(x - dx * r, 0, z - dz * r);
     // Xe bị đánh từ phía trong bờ: thùng xe ở phía sông, nên nó tiến lên cho đuôi xe rời mép nước
-    const up = !VUA && v.t === 5 && Math.abs(dz) > .4 && Math.sign(dz) === -Math.sign(z) ? -Math.max(0, 1.75 + 1.9 * Math.abs(dz) - Math.abs(z)) / Math.abs(dz) : 0;
+    const up = !VUA && (v.t === 5 || v.t === 6) && Math.abs(dz) > .4 && Math.sign(dz) === -Math.sign(z) ? -Math.max(0, 1.75 + (o.t === 3 ? 2.85 : 1.9) * Math.abs(dz) - Math.abs(z)) / Math.abs(dz) : 0;
     if (o.t === 5) { // xe: lao thẳng, húc văng. Sát bờ sông thì đối thủ lùi vào trong, để cả ngựa lẫn thùng xe đứng hẳn trên bờ
       const s = Math.sign(z), R1 = touch(v); let bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === s ? Math.max(0, 3.65 + R1 - Math.abs(z)) / Math.abs(dz) : up;
       { // đứng sát nhau quá thì một bên lùi ra cho đủ chỗ hai con ngựa
