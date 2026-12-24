@@ -1,0 +1,20 @@
+// Thử nút Đi lại ở nhiều thời điểm; sau mỗi lần phải còn đi tiếp được bằng chuột.  node tools/undo.cjs [url]
+const {chromium}=require(process.env.HOME+'/projects/seal-strike/tools/node_modules/playwright-core'),http=require('http'),fs=require('fs'),path=require('path');
+(async()=>{let bad=0,srv,base=process.argv[2];const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'ĐẠT ':'HỎNG',n,x)};
+if(!base){const R=path.join(__dirname,'../game'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css'};srv=http.createServer((q,r)=>{let f=path.join(R,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(8196,'127.0.0.1');base='http://127.0.0.1:8196/'}
+const b=await chromium.launch({executablePath:process.env.HOME+'/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const errs=[];const adv=(p,s)=>p.evaluate(async s=>{for(let i=0;i<s*60;i++){game.step(1);if(i%6===0)await new Promise(r=>setTimeout(r))}},s),st=p=>p.evaluate(()=>game.state);
+const until=async(p,f,n=60)=>{for(let i=0;i<n;i++){if(f(await st(p)))return true;await adv(p,.5);await p.waitForTimeout(60)}return false};
+const click=async(p,s)=>{const a=await p.evaluate(s=>game.at(s),s);await p.mouse.click(a[0],a[1])};
+const go=async(p,a,z)=>{await click(p,a);await click(p,z)};
+try{for(const [co,A,Z,capA,capZ] of [['tuong',54,45,64,1],['up',54,45,64,1],['vua',48,40,0,0]])for(const mode of ['may','hai']){
+ const p=await b.newPage({viewport:{width:1280,height:720}});p.setDefaultTimeout(90000);p.on('pageerror',e=>errs.push(e.message));await p.goto(base+'?manual&lite&co='+co);await p.waitForFunction(()=>window.game&&game.state.ready);
+ await p.click(`[data-go=${mode}]`);if(mode==='may')await p.click('#start');await adv(p,.5);if(await p.evaluate(()=>document.body.classList.contains('film')))await p.mouse.click(640,300);await until(p,s=>!s.busy);
+ const tag=co+'/'+mode,undo=()=>p.click('#bUndo',{timeout:3000}).then(()=>1,()=>0);
+ const again=async n=>{await adv(p,.3);await until(p,s=>!s.busy&&(mode==='hai'||s.side===s.me),20);const k=(await st(p)).moves.length;await click(p,A);const c=await p.evaluate(([a,z])=>({sel:game.state.sel,tg:game.state.tg,busy:game.state.busy,side:game.state.side,film:document.body.className,at:[game.at(a),game.at(z)],pick:GFX.pick(...game.at(a)),top:(e=>e&&(e.id||e.tagName))(document.elementFromPoint(...game.at(a)))}),[A,Z]);await click(p,Z);ok(`${tag} ${n}: đi tiếp được`,await until(p,s=>s.moves.length>k,8),JSON.stringify([k,(await st(p)).moves.length,c]));await until(p,s=>!s.busy&&(mode==='hai'||(s.moves.length>=2&&s.side===s.me)));while((await st(p)).moves.length&&await undo())await adv(p,.2)};
+ await go(p,A,Z);await until(p,s=>s.moves.length>=(mode==='may'?2:1)&&!s.busy);await undo();await again('sau khi máy đi xong');
+ if(mode==='may'){await go(p,A,Z);await adv(p,.1);await undo();await again('lúc quân đang đi');await go(p,A,Z);await until(p,s=>s.moves.length===1&&!s.busy);await undo();await again('lúc máy đang nghĩ')}
+ if(capA){await go(p,capA,capZ);await until(p,s=>s.moves.length>=1,8);await adv(p,.6);const u=await undo();if(!u)await until(p,s=>!s.busy).then(undo);ok(`${tag}: bấm được Đi lại ngay giữa cảnh đánh`,u||mode==='hai');await again('giữa cảnh ăn quân')}
+ if(co==='vua'&&mode==='hai'){for(const [a,z] of [[52,36],[11,27]]){const k=(await st(p)).moves.length;await p.evaluate(m=>{game.perform(m)},a*64+z);await until(p,s=>s.moves.length>k&&!s.busy)}await p.evaluate(m=>{game.perform(m)},36*64+27);await adv(p,.6);if(!await undo())await until(p,s=>!s.busy).then(undo);await again('giữa cảnh ăn quân')}
+ await p.close()}ok('trang không có lỗi',!errs.length,errs.slice(0,4).join(' | '))}catch(e){bad++;console.log('HỎNG',e.message.slice(0,400))}finally{await b.close();srv&&srv.close()}
+console.log(bad?bad+' LỖI':'TẤT CẢ ĐẠT');process.exit(bad?1:0)})();

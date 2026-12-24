@@ -50,7 +50,7 @@
   // ---------- Ván cờ ----------
   const store = () => { if (mode === 'may' || mode === 'hai') save(VAN, over ? {} : { mode, me, level, moves, deal }); };
   function setup(m, side, ms = [], d = null) {
-    gen++; wait = false; deal = d || (UP && m !== 'mang' ? CU.deal() : null); mode = m; me = side; moves = []; pos = new LU.Pos(); over = null; busy = false; sel = -1; tg = []; chain = Promise.resolve(); show('end', false); show('ask', false); show('promo', false); show('title', false); show('menu', false); veil(); caption();
+    gen++; wait = false; deal = d || (UP && m !== 'mang' ? CU.deal() : null); mode = m; me = side; moves = []; pos = new LU.Pos(); over = null; busy = fighting = false; sel = -1; tg = []; chain = Promise.resolve(); show('end', false); show('ask', false); show('promo', false); show('title', false); show('menu', false); veil(); caption();
     for (const x of ms) { pos.make(x); moves.push(x); } viewSide = side; G.set(pos.b); G.view(side); G.flat(!!S.flat); over = pos.result(); mark(); hud(); G.resize(); begin();
     if (!S.hint && m !== 'mang') { toast('Chạm một quân, rồi chạm chấm xanh', true, 4200); S.hint = true; save('.cai', S); }
   }
