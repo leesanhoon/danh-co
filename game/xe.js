@@ -170,6 +170,30 @@
     c.sway.rotation.set(c.ax, 0, c.az);
   }
   function releaseVoi(o) { const c = o.tower; c.loose = true; c.box.updateWorldMatrix(true, true); c.box.visible = false; return { g: c.frame, at: c.sway.getWorldPosition(new V3()) }; }
+  // ---------- Mã: cương nối tay kỵ sĩ với đầu ngựa, người nhún và ngả theo ngựa, nhịp phi khớp quãng đường ----------
+  const F = new V3(), BQ = new Q4();
+  function setupMa(o, lite) {
+    const [horse, man] = o.actors, bone = horse.obj.getObjectByName('body'), hips = man.obj.getObjectByName('hips'), pivot = new THREE.Group(); o.body.updateWorldMatrix(true, false); o.body.updateMatrixWorld(true);
+    o.body.add(pivot); hips.getWorldPosition(pivot.position); o.body.worldToLocal(pivot.position); pivot.updateWorldMatrix(true, false); bone.attach(pivot); pivot.attach(man.g);
+    const fwd = new V3(0, 0, 1).applyQuaternion(o.body.getWorldQuaternion(new Q4())).applyQuaternion(bone.getWorldQuaternion(new Q4()).invert());
+    const reins = [-1, 1].map(() => { const e = rope(leather); e.castShadow = !lite; o.body.add(e); return e; });
+    o.ride = { horse, man, bone, pivot, fwd, q0: pivot.quaternion.clone(), p0: pivot.position.clone(), reins, hand: man.obj.getObjectByName('handL'), head: horse.obj.getObjectByName('head'), last: null, yaw: 0, v: 0, ax: 0, vx: 0, az: 0, vz: 0, run: 0, slack: .6, loose: false };
+  }
+  function driveMa(o, d, big) {
+    const c = o.ride; if (!c || c.loose || d <= 0) return; const p = o.root.position, yaw = o.body.rotation.y; if (!c.last) { c.last = p.clone(); c.yaw = yaw; }
+    const dx = p.x - c.last.x, dz = p.z - c.last.z; let v = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d; const turn = Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)) / d; if (Math.hypot(dx, dz) > 1.5) v = c.v; c.last.copy(p); c.yaw = yaw;
+    const acc = clamp((v - c.v) / d, -40, 40), t = c.horse.cur, n = t && t.getClip().name, gait = o.moving && (n === 'run' || n === 'walk'); c.v += (v - c.v) * (1 - Math.exp(-d * 14)); c.run += Math.abs(v) * d;
+    if (gait && Math.abs(v) > .3) t.timeScale = clamp(Math.abs(v) * t.getClip().duration / ((n === 'run' ? 2.4 : 1.3) * c.horse.g.scale.y * big), .5, 2.1);
+    // ngựa chồm thì người gập về trước giữ thăng bằng; tăng tốc ngả sau, phanh chúi trước
+    c.bone.getWorldQuaternion(BQ); F.copy(c.fwd).applyQuaternion(BQ); const rear = Math.asin(clamp(F.y, -1, 1)), ph = gait ? t.time / t.getClip().duration * 2 * Math.PI : 0, K = Math.ceil(d / .01), h = d / K, go = gait ? (n === 'run' ? 1 : .35) : 0;
+    for (let i = 0; i < K; i++) { c.vx += ((clamp(rear * .6, -.3, .4) - acc * .006 + go * (.1 + .07 * Math.sin(ph)) - c.ax) * 150 - c.vx * 13) * h; c.ax += c.vx * h; c.vz += ((clamp(turn, -6, 6) * .025 - c.az) * 150 - c.vz * 13) * h; c.az += c.vz * h; }
+    c.ax = clamp(c.ax, -.3, .5); c.az = clamp(c.az, -.2, .2); c.pivot.quaternion.copy(c.q0).multiply(dq.setFromAxisAngle(F.set(1, 0, 0), c.ax)).multiply(dq.setFromAxisAngle(F.set(0, 0, 1), c.az));
+    c.pivot.position.copy(c.p0).addScaledVector(F.set(0, 1, 0).applyQuaternion(c.q0), go * .035 * (1 + Math.sin(ph + 1)) / 2);
+    const W = o.body; if (!W.visible) return; c.slack += ((Math.abs(c.v) > 1 || rear > .15 ? .15 : .6) - c.slack) * Math.min(1, d * 5); W.updateMatrixWorld(true); c.hand.getWorldPosition(A); W.worldToLocal(A);
+    c.reins.forEach((e, i) => { const sg = i ? 1 : -1; B.set(sg * .1, .22, .07); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .22 + .015 * go * Math.sin(c.run * 5 + i);
+      for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .012, C.y + y * .012, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true; });
+  }
+  function releaseMa(o) { const c = o.ride; c.loose = true; c.reins.forEach(e => e.visible = false); o.body.updateWorldMatrix(true, false); o.body.updateMatrixWorld(true); o.body.attach(c.man.g); return c; }
   function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; [...c.reins, ...c.shafts, c.strap].forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
-  window.XE = { slice, warm, prep, smash, step, clear, setup, drive, release, setupGun, driveGun, releaseGun, setupVoi, driveVoi, releaseVoi, count: () => wrecks.length };
+  window.XE = { slice, warm, prep, smash, step, clear, setup, drive, release, setupGun, driveGun, releaseGun, setupVoi, driveVoi, releaseVoi, setupMa, driveMa, releaseMa, count: () => wrecks.length };
 })();

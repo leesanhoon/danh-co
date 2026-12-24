@@ -183,7 +183,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
     const disc = new THREE.Group(), cyl = new THREE.Mesh(M.discGeo, M.discMat), top = new THREE.Mesh(M.discTop, new THREE.MeshStandardMaterial({ map: glyph(side, sign, true), roughness: .6, transparent: true }));
     cyl.position.y = .2; cyl.castShadow = true; top.position.y = .405; top.rotation.x = -PI / 2; disc.add(cyl, top); root.add(disc);
-    const o = { p, side, t, still: hid, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; if (!VUA && t === 5) XE.setup(o, opt.lite); if (!VUA && t === 6) XE.setupGun(o, M.phao, opt.lite); if (!VUA && t === 3) XE.setupVoi(o, M.voi, opt.lite); act(o, 'idle'); if (hid) actors[0].mixer.update(.01); scene.add(root); dress(o); return o;
+    const o = { p, side, t, still: hid, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; if (!VUA && t === 5) XE.setup(o, opt.lite); if (!VUA && t === 6) XE.setupGun(o, M.phao, opt.lite); if (!VUA && t === 3) XE.setupVoi(o, M.voi, opt.lite); if (!VUA && t === 4) XE.setupMa(o, opt.lite); act(o, 'idle'); if (hid) actors[0].mixer.update(.01); scene.add(root); dress(o); return o;
   }
   // Quân úp: lính đất nung đứng im, đi nước đầu thì vỡ vỏ lộ quân thật
   const clayM = {}; function clay(a, side) { a.obj.traverse(o => { if (!o.isMesh) return; const k = side + o.material.uuid; if (!clayM[k]) { const m = clayM[k] = o.material.clone(); m.map = m.emissiveMap = m.metalnessMap = null; m.metalness = 0; m.roughness = .95; m.color.set(side > 0 ? 0xa4492a : 0x3a4552); m.emissive.set(side > 0 ? 0x3a1208 : 0x0c1119); m.emissiveIntensity = .35; } o.material = clayM[k]; }); }
@@ -423,8 +423,20 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     await wait(.22); snd('giam'); snd('nga'); ringDust(p.x, p.z, 24, 1.4); dust(p.x + Math.cos(a) * .6, p.z - Math.sin(a) * .6, 12, 1.3); chips(p.x, .1, p.z, 12, .8); orbit.shake = Math.max(orbit.shake, .65); await wait(2.0);
     v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
+  // Mã bị ăn: ngựa chồm lên hất kỵ sĩ văng khỏi yên, lảo đảo lùi rồi đổ xuống; người rơi riêng, không dính theo lưng ngựa
+  async function fallMa(v, dx, dz, fling) {
+    dying.add(v); if (foe === v) foe = null; v.lab.visible = false; const p = v.root.position; if (hunter) { const h = hunter.root.position, l = Math.hypot(p.x - h.x, p.z - h.z); if (l > .3 && hunter.t !== 6) { dx = (p.x - h.x) / l; dz = (p.z - h.z) / l; } }
+    const pw = clamp(.75 + .3 * (+fling || 0), .75, 1.2), a = v.body.rotation.y, lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), w = new V3(), [horse, rider] = v.actors, h = horse.g.position, h0 = h.clone();
+    snd('ngua', { rate: .85 }); snd('huc', { gain: .6 }); play(horse, 'attack', true, .08, 1.6); orbit.shake = Math.max(orbit.shake, .3);
+    if (hunter && cine.on) { camHold = false; angle(new V3(p.x + dx * .9, 0, p.z + dz * .9), dx, dz, hunter, v, { ang: 1.25, d: 6.4, h: 1.4, ly: .9, fov: 46, drift: .12 }); camHold = true; camNext = null; hitStop(.6, .45); wait(2.2).then(() => { camHold = false; const n = camNext; camNext = null; if (n && cine.on) angle(...n); }); }
+    tween(1.0, u => { const e = ease(u); h.x = h0.x + lx * .7 * pw * e; h.z = h0.z + lz * .7 * pw * e; horse.g.getWorldPosition(w); h.y = h0.y + (wadeY(w.z) - wadeY(p.z)) / BIG * e; });
+    await wait(.22); XE.releaseMa(v); rider.lock = null; play(rider, 'die', true, .1, 1.5); snd('dau'); const m = rider.g.position, m0 = m.clone(), q0 = rider.g.quaternion.clone(), q1 = new THREE.Quaternion(), tip = new THREE.Quaternion(), ax = new V3(1, 0, 0), r = new V3();
+    tween(.7, u => { m.x = m0.x + (lx * 2.5 + 1.3) * pw * u; m.z = m0.z + lz * 2.5 * pw * u; rider.g.getWorldPosition(r); m.y = m0.y * (1 - u) + (wadeY(r.z) - wadeY(p.z)) / BIG * u + .4 * Math.sin(PI * u); rider.g.quaternion.slerpQuaternions(q0, q1, ease(u)).multiply(tip.setFromAxisAngle(ax, -.75 * Math.sin(PI * u))); }).then(() => { r.y < -.3 ? splash(r.x, r.z) : dust(r.x, r.z, 7, 1); snd('giap', { max: .6 }); snd('nga', { gain: .6 }); });
+    await wait(.28); play(horse, 'die', true, .18, 1.2); await wait(.72); horse.g.getWorldPosition(w); snd('nga'); ringDust(w.x, w.z, 16, 1.1); dust(w.x, w.z, 9, 1.1); orbit.shake = Math.max(orbit.shake, .35); await wait(1.6);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(w.x, w.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+  }
   async function fall(v, dx, dz, fling, lean = 0, up = 1.5 * fling) {
-    if (v.cart) return wreck(v, dx, dz, fling); if (v.gun) return wreckGun(v, dx, dz, fling); if (v.tower) return fallVoi(v, dx, dz, fling);
+    if (v.cart) return wreck(v, dx, dz, fling); if (v.gun) return wreckGun(v, dx, dz, fling); if (v.tower) return fallVoi(v, dx, dz, fling); if (v.ride) return fallMa(v, dx, dz, fling);
     dying.add(v); if (foe === v) foe = null; act(v, 'die', true, .1, lean ? 1.7 : 1); v.lab.visible = false; const p = v.root.position, x = p.x, z = p.z, noDie = v.t === 6 || v.t === 5; snd('nga'); if (v.t !== 3 && v.t !== 4) snd('dau'); else snd(v.t === 3 ? 'voi' : 'ngua', { rate: .8 });
     await tween(fling ? .5 + up * .1 : .55, u => { if (fling) { const k = +fling; p.x = x + dx * 1.5 * u * k; p.z = z + dz * 1.5 * u * k; p.y = up * Math.sin(PI * u); if (lean) v.body.rotation.x = -lean * Math.sin(PI * Math.min(1, u * 1.05)); } if (noDie) v.body.rotation.z = 1.2 * ease(u); });
     dust(p.x, p.z, 9, 1.1); chips(p.x, .1, p.z, 6, .5); orbit.shake = Math.max(orbit.shake, .12);
@@ -701,7 +713,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     odd ^= 1; const half = opt.lite && !cine.on && !tweens.length; let pi = 0; if (!flat) for (const o of pieces.values()) { o.lag = (o.lag || 0) + d; if (half && (pi++ & 1) !== odd) continue; if (!o.still) for (const a of o.actors) a.mixer.update(o.lag); o.lag = 0; }
     if (halfShadow) R.shadowMap.needsUpdate = !!odd;
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
-    if (!flat && !VUA) { for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) { if (o.cart) XE.drive(o, d, BIG, wadeY); if (o.gun) XE.driveGun(o, d, BIG, wadeY); if (o.tower) XE.driveVoi(o, d, BIG); } apart(d); XE.step(d); }
+    if (!flat && !VUA) { for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) { if (o.cart) XE.drive(o, d, BIG, wadeY); if (o.gun) XE.driveGun(o, d, BIG, wadeY); if (o.tower) XE.driveVoi(o, d, BIG); if (o.ride) XE.driveMa(o, d, BIG); } apart(d); XE.step(d); }
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }
     checkRing.material.opacity = .55 + .4 * Math.sin(time * 7); ring.scale.setScalar(1 + .04 * Math.sin(time * 5));
