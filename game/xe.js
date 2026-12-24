@@ -34,7 +34,7 @@
   class Body {
     constructor(mesh, size, wheel, m) {
       this.mesh = mesh; this.m = m; this.v = new V3(); this.w = new V3(); this.p = mesh.position; this.q = mesh.quaternion; this.pts = []; this.hit = 0; this.wheel = wheel;
-      const { x, y, z } = size; if (wheel) { const R = (y + z) / 4; for (let i = 0; i < 16; i++) for (const s of [-.5, .5]) this.pts.push(new V3(s * x, Math.cos(i * Math.PI / 8) * R, Math.sin(i * Math.PI / 8) * R)); const a = m * R * R * .75, b = m * (R * R * .4 + x * x / 12); this.I = new V3(1 / a, 1 / b, 1 / b); }
+      const { x, y, z } = size, q = [x, y, z].sort((a, b) => a - b); this.thin = !wheel && q[0] < q[1] * .9 ? new V3(+(x === q[0]), +(x !== q[0] && y === q[0]), +(x !== q[0] && y !== q[0])) : null; if (wheel) { const R = (y + z) / 4; for (let i = 0; i < 16; i++) for (const s of [-.5, .5]) this.pts.push(new V3(s * x, Math.cos(i * Math.PI / 8) * R, Math.sin(i * Math.PI / 8) * R)); const a = m * R * R * .75, b = m * (R * R * .4 + x * x / 12); this.I = new V3(1 / a, 1 / b, 1 / b); }
       else { for (let i = 0; i < 8; i++) this.pts.push(new V3((i & 1 ? .5 : -.5) * x, (i & 2 ? .5 : -.5) * y, (i & 4 ? .5 : -.5) * z)); const f = (a, b) => 12 / (m * (a * a + b * b + .01)); this.I = new V3(f(y, z), f(x, z), f(x, y)); }
     }
     inv(a) { return a.applyQuaternion(qi.copy(this.q).invert()).multiply(this.I).applyQuaternion(this.q); }
@@ -48,6 +48,7 @@
         t.set(0, 1, 0); const jn = (1 + (vn > 1 ? .28 : 0)) * vn / this.k(r, t); this.push(J.set(0, jn, 0), r);
         v.crossVectors(this.w, r).add(this.v); v.y = 0; const s = v.length(); if (s < 1e-4) continue; t.copy(v).multiplyScalar(1 / s); const jt = Math.min(.55 * jn, s / this.k(r, t)); this.push(J.copy(t).multiplyScalar(-jt), r);
       }
+      if (touch && this.thin) { t.copy(this.thin).applyQuaternion(this.q); if (t.y < 0) t.negate(); if (t.y < .96) { h.set(-t.z, 0, t.x); const n = h.length(); if (n < .05) h.set(1, 0, 0); else h.multiplyScalar(1 / n); this.w.addScaledVector(h, 45 * d); } }
       if (deep) this.p.y += deep * .5; const z = touch ? (this.wheel ? .35 : 2.2) : .05; this.v.x *= 1 - z * d * .5; this.v.z *= 1 - z * d * .5; this.w.multiplyScalar(1 - z * d); return touch;
     }
   }
