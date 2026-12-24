@@ -1,0 +1,11 @@
+// node tools/quay.cjs <thư mục> : quay cảnh Xe biến hình và đo FPS trên Chrome máy nhà (cổng 19333, game ở 127.0.0.1:8197 của máy đó)
+const {chromium}=require(require('os').homedir()+'/projects/seal-strike/tools/node_modules/playwright-core'),fs=require('fs');
+const out=process.argv[2],B='http://127.0.0.1:8197/',F='rheakaehr/9/1c5c1/p1p3p1p/4p4/4P4/P1P3P1P/1C5C1/9/RHEAKAEHR%20w';
+const E=[['do','4k4/9/9/9/4p4/9/9/4R4/9/3K5%20w','67-40',13],['den','4k4/9/4r4/9/9/9/4H4/9/9/3K5%20b','22-58',13]];
+(async()=>{const b=await chromium.connectOverCDP('http://127.0.0.1:19333'),p=b.contexts()[0].pages()[0]||await b.contexts()[0].newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text().slice(0,200)));
+await p.setViewportSize({width:1280,height:720});
+for(const[n,f,m,T]of E){fs.mkdirSync(out+'/'+n,{recursive:true});await p.goto(B+`dev/board.html?fen=${f}&mv=${m}&t=0`);await p.waitForFunction(()=>window.done,null,{timeout:60000});let i=0;for(;i<T*30;i++){await p.evaluate(async()=>{await runs(1/30);GFX.render()});await p.screenshot({path:`${out}/${n}/${String(i).padStart(4,'0')}.jpg`,type:'jpeg',quality:90});if(i>90&&await p.evaluate(()=>xong())&&i>T*30-20)break}console.log(n,i,JSON.stringify(await p.evaluate(()=>[xong(),window.loi||null])))}
+await p.setViewportSize({width:1920,height:1080});
+for(const[n,a,c]of[['tot',49,40],['xe',81,27]]){await p.goto(B+'dev/board.html?pitch=.66&fen='+(n==='xe'?F.replace('P1P3P1P','2P3P1P'):F));await p.waitForFunction(()=>window.done);await p.waitForTimeout(1500);
+console.log('fps',n,JSON.stringify(await p.evaluate(([a,c])=>new Promise(r=>{let on=true,l=performance.now();const d=[];GFX.move(a,c,'day').then(()=>on=false).catch(e=>window.loi=e.stack);const f=n=>{d.push(n-l);GFX.step((n-l)/1000);l=n;GFX.render();on&&d.length<6000?requestAnimationFrame(f):r((d.sort((x,y)=>x-y),{khung:d.length,fps:+(1000*d.length/d.reduce((x,y)=>x+y)).toFixed(1),p95:+d[d.length*.95|0].toFixed(1),max:+d.at(-1).toFixed(1),loi:window.loi||null}))};requestAnimationFrame(f)}),[a,c])))}
+console.log('lỗi',JSON.stringify([...new Set(errs)]));await b.close()})().catch(e=>{console.error('LOI',e.message);process.exit(1)});

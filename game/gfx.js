@@ -317,7 +317,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     ring = rg(.98, 1.18, 0xffd65a); lastA = rg(.5, .62, 0xfff0c0, .7); lastB = rg(1.0, 1.12, 0xfff0c0, .7); checkRing = rg(1.0, 1.3, 0xff3a24);
     const im = (geo, c, k) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .92, depthWrite: false }), k); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); return m; };
     const dg = new THREE.CircleGeometry(.34, 28), cg = new THREE.RingGeometry(1.0, 1.22, 40); dg.rotateX(-PI / 2); cg.rotateX(-PI / 2); dots = im(dg, 0x8ff08a, 32); caps = im(cg, 0xff5a3c, 20);
-    API.resize(); return API;
+    if (!VUA && window.COQUAN) API.warm(); API.resize(); return API;
   };
   API.resize = function () { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); if (post) { post.C.setSize(w, h, false); } cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); };
   // Khoảng cách để cả bàn cờ (kể cả quân đứng ở mép) nằm trong khung, chừa chỗ cho thanh trên/dưới
@@ -429,6 +429,42 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     // Đuối sức: lùi về thế thủ, người đánh dồn tới
     const a = p.clone(), b = V.clone(); act(v, 'guard', false, .2); act(o, 'guard', false, .2); await tween(.28, u => { const e = ease(u); p.x = a.x + (p0.x - a.x) * e; p.z = a.z + (p0.z - a.z) * e; V.x = b.x + (v0.x - b.x) * e; V.z = b.z + (v0.z - b.z) * e; });
   }
+  // ---------- Cơ quan: chiến xa bung thành chiến binh gỗ đồng (coquan.js) ----------
+  const CQ = {}; let warm = 0;
+  function machine(side) { if (!CQ[side]) { let base; M.xe.scene.traverse(e => { if (e.isMesh) base = sideMat('xe', side, e.material); }); CQ[side] = COQUAN.build(M.xe, side, base, { lite: opt.lite, q: opt.v ? '?v=' + opt.v : '' }); } return CQ[side]; }
+  // Dựng sẵn và vẽ khuất dưới đất vài khung lúc mở game, để lần biến hình đầu không khựng
+  API.warm = () => { for (const s of [1, -1]) { const c = machine(s); c.k = 1; c.step(0); c.root.position.y = -60; scene.add(c.root); } warm = 4; };
+  const cool = () => { if (warm && !--warm) for (const s of [1, -1]) if (CQ[s].root.parent === scene) scene.remove(CQ[s].root); };
+  async function transform(o, v, x, z, dx, dz) {
+    const c = machine(o.side), p = o.root.position, V = v.root.position, [cart, horse, man] = o.actors, hp = horse.g.position, mp = man.g.position, h0 = hp.clone(), m0 = mp.clone(), P = () => new V3(p.x, 0, p.z), W = (j, a, b, d) => o.body.localToWorld(c.point(j, a, b, d));
+    const pose = (n, d) => { const f = c.to(n); return tween(d, u => f(ease(u))); };
+    c.k = 0; c.lift = 0; c.pose('gap'); c.root.position.set(0, 0, 0); c.step(0); o.body.add(c.root); cart.g.visible = false; o.cq = c;
+    // Người đánh xe nhảy xuống, ngựa rẽ sang bên nhường chỗ
+    act(v, 'guard', false, .15); play(horse, 'run', false, .1, 1.1); man.lock = null; play(man, 'jump', true, .1, 1.4); snd('ngua', { gain: .5 });
+    angle(P(), dx, dz, o, v, { ang: .62, d: 6.6, h: .55, ly: 1.7, fov: 46, push: .35, drift: .22 });
+    tween(.5, u => { const e = ease(u); hp.set(h0.x + 1.5 * e, 0, h0.z - 3.1 * e); mp.set(m0.x - 1.5 * e, m0.y * (1 - e) + .7 * Math.sin(PI * u), m0.z - 1.3 * e); }).then(() => { play(horse, 'idle'); play(man, 'guard'); });
+    await wait(.22); snd('cong', { gain: .8 }); snd('giap', { max: 2.4 }); hitStop(.12, .4); ringDust(p.x, p.z, 12, .8); orbit.shake = .25;
+    // Bung mảnh: chân chống trước, thân vươn lên, bánh xe thành giáp, càng xe thành cán đao
+    wait(.35).then(() => pose('dap', .75)).then(() => pose('thu', .5)); let n = 0, step = 0;
+    await tween(1.75, u => { c.k = u; if (n++ % 3 === 0) { const q = c.parts[(Math.random() * c.parts.length) | 0]; if (q.u > .02 && q.u < .98) { const w = o.body.localToWorld(new V3().setFromMatrixPosition(q.g.matrix)); for (let i = 0; i < 3; i++) spark1(w.x, w.y, w.z, rr(4), 1 + Math.random() * 2, rr(4), .3); if (n % 2) puff(w.x, w.y, w.z, { vy: .5, d: .8, a: .3, k0: .15, k1: .7, c: 0xcbbca0 }); } } if (u > (step + 1) * .15) { step++; snd('va', { gain: .28 + step * .05, rate: .55 + step * .05 }); orbit.shake = Math.max(orbit.shake, .07); if (step === 2) dust(p.x, p.z, 8, 1.1); } });
+    c.k = 1; { const w = W('tor', 0, .54, .4); light(w.x, w.y, w.z, 26, o.side > 0 ? 0xff8a30 : 0x40ffd0); } snd('giam', { gain: .6 }); orbit.shake = .3; ringDust(p.x, p.z, 14, .9); act(v, hurt(v), true, .1, .8);
+    angle(P(), dx, dz, o, v, { ang: .3, d: 5.6, h: .8, ly: 3.0, fov: 44, push: .5 }); await wait(.55);
+    // Hai bước nặng nề, đỡ đòn bằng khiên bánh xe
+    const R0 = beast(v) ? 3.0 : 2.5, a = p.clone(), L = Math.max(0, (x - p.x) * dx + (z - p.z) * dz - R0); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 7.6, h: .8, ly: 1.9, fov: 42, drift: .2 });
+    for (const [i, s] of ['buocL', 'buocR'].entries()) { const f = c.to(s); await tween(.3, u => { f(ease(u)); const e = (i + ease(u)) / 2 * L; p.x = a.x + dx * e; p.z = a.z + dz * e; c.lift = .1 * Math.sin(PI * u); }); c.lift = 0; orbit.shake = .28; snd('giam', { gain: .5 }); dust(p.x, p.z, 5, 1); }
+    pose('thu', .2); act(v, 'attack', true, .1, 1.5); await wait(.36); { const w = W('haL', 0, 0, .1); clash(w, 1.2); if (!beast(v)) swing(V.x, 1.5, V.z, Math.atan2(-dx, -dz), 1); } await wait(.25);
+    // Vung đại đao bổ xuống
+    act(v, 'guard', false, .15); angle(mid(p, V), dx, dz, o, v, { ang: .95, d: 6.8, h: .5, ly: 2.2, fov: 50, push: .4 }); snd('trong', { gain: .5, max: 1 }); await pose('vung', .42); await wait(.16); snd('luot', { rate: .7 });
+    const f = c.to('bo'); let hit = false; await tween(.2, u => { f(u * u); if (!hit && u > .55) { hit = true; swing(p.x + dx * .7, 2.0, p.z + dz * .7, Math.atan2(dx, dz), 1.7); } });
+    sparks(V.x - dx * .3, 1.2, V.z - dz * .3, dx, dz, 60); ringDust(V.x, V.z, 22, 1.3); chips(V.x, .15, V.z, 34, 1.4, dx, dz); orbit.shake = .85; hitStop(.4, .12); snd('giam'); snd('chem');
+    const dead = fall(v, dx, dz, .8, .6, 1.5); await wait(.25); angle(mid(p, V), dx, dz, o, v, { ang: 1.7, d: 7.4, h: .6, ly: 1.7, fov: 44, drift: .2 }); await wait(.75);
+    pose('thang', .45); angle(P(), dx, dz, o, v, { ang: .5, d: 6.4, h: .5, ly: 2.4, fov: 46, drift: .3 }); await wait(1.15);
+    // Gập lại thành xe, vừa gập vừa lăn vào ô
+    snd('giap', { max: 1.4 }); snd('cong', { gain: .5 }); pose('gap', .8); const b = p.clone(), h1 = hp.clone(), m1 = mp.clone(); play(horse, 'run', false, .1, .9); play(man, 'jump', true, .1, 1.3);
+    await tween(1.05, u => { c.k = 1 - ease(u); const e = ease(u); p.x = b.x + (x - b.x) * e; p.z = b.z + (z - b.z) * e; hp.lerpVectors(h1, h0, e); mp.lerpVectors(m1, m0, e); mp.y += .7 * Math.sin(PI * u); if (n++ % 8 === 0) dust(p.x, p.z, 1, .8); });
+    restore(o, h0, m0); snd('va', { gain: .5, rate: .6 }); ringDust(p.x, p.z, 8, .6); orbit.shake = .15; act(o, 'idle', false, .3); await wait(.35); return dead;
+  }
+  function restore(o, h0, m0) { const [cart, horse, man] = o.actors; o.body.remove(o.cq.root); o.cq = null; cart.g.visible = true; horse.g.position.copy(h0); man.g.position.copy(m0); man.lock = 'idle'; }
   const FINISH = {
     // Tướng: đỡ, chém hai nhát, lướt xuyên qua rồi đứng quay lưng; đối thủ đổ xuống phía sau
     async 1(o, v, p, vx, vz, dx, dz) {
@@ -547,6 +583,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
         const V = v.root.position, x0 = p.x, z0 = p.z, bx = V.x, bz = V.z; clash(new V3(x - dx * .7, 1.3, z - dz * .7), 1.5); orbit.shake = .4; snd('huc', { gain: .6 }); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 5.6, h: .8, ly: 1.4, fov: 42, drift: .3 }); act(o, 'run', false, .1, 1.2); act(v, 'guard', false, .1); let n = 0;
         await tween(.8, u => { const k = .65 * u + .06 * Math.sin(u * 22); p.x = x0 + dx * k; p.z = z0 + dz * k; V.x = bx + dx * k; V.z = bz + dz * k; if (n++ % 4 === 0) { dust(V.x, V.z, 1, .8); for (let i = 0; i < 3; i++) spark1(V.x - dx * .6, 1.2, V.z - dz * .6, rr(5), 1 + Math.random() * 3, rr(5), .3); } });
         await strike(v, o, 'trung'); act(o, 'attack', true, .1, 1.2); snd('ngua'); angle(mid(p, V), dx, dz, o, v, { ang: 2.3, d: 6, h: 1.4, ly: 1.4, fov: 42 }); const a = p.clone(), b = V.clone(); await tween(.55, u => { const e = ease(u); p.x = a.x + (x0 - dx * .5 - a.x) * e; p.z = a.z + (z0 - dz * .5 - a.z) * e; V.x = b.x + (bx - b.x) * e; V.z = b.z + (bz - b.z) * e; });
+        if (window.COQUAN) { await done(await transform(o, v, x, z, dx, dz)); return; }
         act(v, 'attack', true, .1, 1.3); snd('reo', { gain: .25, max: 1.2 }); angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); await wait(.35); hitStop(.3, .4); await go(o, x - dx * 1.7, z - dz * 1.7, 'run', 11);
       }
       orbit.shake = .6; sparks(x - dx * .4, 1.1, z - dz * .4, dx, dz, 46); chips(x, .2, z, 16, 1, dx, dz); ringDust(x, z, 12, .9); hitStop(.2); snd('huc');
@@ -610,6 +647,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     odd ^= 1; const half = opt.lite && !cine.on && !tweens.length; let pi = 0; if (!flat) for (const o of pieces.values()) { o.lag = (o.lag || 0) + d; if (half && (pi++ & 1) !== odd) continue; if (!o.still) for (const a of o.actors) a.mixer.update(o.lag); o.lag = 0; }
     if (halfShadow) R.shadowMap.needsUpdate = !!odd;
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
+    for (const s of [1, -1]) if (CQ[s] && CQ[s].root.parent) CQ[s].step(d);
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }
     checkRing.material.opacity = .55 + .4 * Math.sin(time * 7); ring.scale.setScalar(1 + .04 * Math.sin(time * 5));
@@ -629,7 +667,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   const botGrass = once(() => { if (opt.lite || !ENV.grass) return false; ENV.grass.count = ENV.grass.count * .35 | 0; });
   const sharp = lo => { const k = R.getPixelRatio(); if (k <= lo + .01) return false; R.setPixelRatio(Math.max(lo, k > 1.01 ? 1 : k * .82)); API.resize(); return true; };
   API.quality = () => botAO() || sharp(1) || botShadow() || botWater() || botGrass() || sharp(opt.lite ? .55 : .75);
-  API.render = () => { if (post) post.C.render(); else R.render(scene, cam); };
+  API.render = () => { if (post) post.C.render(); else R.render(scene, cam); cool(); };
   API.info = () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, pieces: pieces.size, busy: tweens.length });
   API.debug = () => ({ scene, cam, orbit, pieces, M });
 })();
