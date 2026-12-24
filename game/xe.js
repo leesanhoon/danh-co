@@ -6,14 +6,17 @@
   const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // ---------- Cắt mẫu xe thành bộ phận, vết cắt răng cưa như gỗ gãy ----------
-  let cut = null; function slice(src) {
-    if (cut) return cut; const bag = {}, a = new V3(), n = new V3(), nm = new THREE.Matrix3(); src.scene.updateMatrixWorld(true);
+  // Pháo: phân biệt nòng sắt với giá gỗ bằng màu trên ảnh vân của mẫu
+  const cuts = new Map(); function pixels(map) { const im = map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height).data; return (u, v) => { if (map.flipY) v = 1 - v; u -= Math.floor(u); v -= Math.floor(v); const s = (Math.min(c.height - 1, v * c.height | 0) * c.width + Math.min(c.width - 1, u * c.width | 0)) * 4; return (D[s] - D[s + 2]) / Math.max(D[s], 1) < .22; }; }
+  const gunPart = (x, y, z, iron) => { const A = Math.abs(x); return A > .355 && y < .42 ? 'w' + (z > -.24 ? 'F' : 'B') + (x > 0 ? 'L' : 'R') : iron && y > .55 && (Math.hypot(x, y - .915 - .153 * z) < .25 || (y > .8 && A < .36)) ? 'nong' : A > .14 && y > .2 ? (x > 0 ? 'maL' : 'maR') : z > -.24 ? 'trucT' : 'trucS'; };
+  function slice(src, gun) {
+    if (cuts.has(src)) return cuts.get(src); let cut; const bag = {}, a = new V3(), n = new V3(), nm = new THREE.Matrix3(); src.scene.updateMatrixWorld(true);
     src.scene.traverse(o => {
-      if (!o.isMesh) return; const g = o.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, si = g.attributes.skinIndex, id = i => ix ? ix.getX(i) : i, bones = o.isSkinnedMesh ? o.skeleton.bones.map(b => b.name) : []; nm.getNormalMatrix(o.matrixWorld);
+      if (!o.isMesh) return; const iron = gun && pixels(o.material.map), g = o.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, si = g.attributes.skinIndex, id = i => ix ? ix.getX(i) : i, bones = o.isSkinnedMesh ? o.skeleton.bones.map(b => b.name) : []; nm.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < N; i += 3) {
         const P = [], T = [], U = []; for (let j = 0; j < 3; j++) { const v = id(i + j); o.getVertexPosition(v, a); a.applyMatrix4(o.matrixWorld); P.push(a.x, a.y - src.min, a.z); n.fromBufferAttribute(g.attributes.normal, v).applyMatrix3(nm).normalize(); T.push(n.x, n.y, n.z); U.push(g.attributes.uv.getX(v), g.attributes.uv.getY(v)); }
         const x = (P[0] + P[3] + P[6]) / 3, y = (P[1] + P[4] + P[7]) / 3, z = (P[2] + P[5] + P[8]) / 3, b = si ? [0, 1, 2].map(j => bones[si.getX(id(i + j))]).find(k => k === 'wF' || k === 'wB') : 0, r = .035 * Math.sin(y * 55 + x * 31) + .02 * Math.sin(x * 90);
-        const k = b ? b + (x > 0 ? 'L' : 'R') : z > .02 ? (z + r > .5 ? 'cang1' : 'cang0') : z > -.13 ? 'truoc' : z < -.88 ? 'sau' : y > .24 && Math.abs(x) > .13 ? (x > 0 ? 'thanhL' : 'thanhR') + (z + r > -.5 ? 0 : 1) : 'san' + (x + .03 * Math.sin(z * 60) > 0 ? 0 : 1);
+        const k = gun ? gunPart(x, y, z, iron((U[0] + U[2] + U[4]) / 3, (U[1] + U[3] + U[5]) / 3)) : b ? b + (x > 0 ? 'L' : 'R') : z > .02 ? (z + r > .5 ? 'cang1' : 'cang0') : z > -.13 ? 'truoc' : z < -.88 ? 'sau' : y > .24 && Math.abs(x) > .13 ? (x > 0 ? 'thanhL' : 'thanhR') + (z + r > -.5 ? 0 : 1) : 'san' + (x + .03 * Math.sin(z * 60) > 0 ? 0 : 1);
         const B = bag[k] || (bag[k] = { p: [], n: [], u: [] }); B.p.push(...P); B.n.push(...T); B.u.push(...U);
       }
     });
@@ -26,7 +29,7 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.computeBoundingBox();
       const c = g.boundingBox.getCenter(new V3()), s = g.boundingBox.getSize(new V3()); g.translate(-c.x, -c.y, -c.z); cut.push({ k, g, c, s, wheel: k[0] === 'w' });
     }
-    return cut;
+    cuts.set(src, cut); return cut;
   }
 
   // ---------- Vật rắn: rơi, nảy, lăn trên nền ----------
@@ -54,14 +57,19 @@
   }
 
   let wrecks = [], woodM, woodG; const rr = k => (Math.random() - .5) * k;
-  function warm(src, tex) { slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.3, 1.1, .9); woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
+  function warm(src, tex) { if (src) slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.3, 1.1, .9); woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
   // Vỡ xe: các bộ phận bật ra theo hướng bị đánh, kèm ván gỗ gãy
-  function smash(cart, src, base, scene, { dx, dz, power = 1, lite, tex, ground, onHit }) {
+  // Dựng sẵn kiểu vẽ của mảnh vỡ (thường và lúc mờ dần) để lúc vỡ không khựng; giữ lại vật liệu thì card đồ họa mới không bỏ đi
+  function prep(src, base, gun, lite, tex) {
+    warm(gun ? null : src, tex); const grp = new THREE.Group(), add = (g, b, fade) => { const m = b.clone(); if (b !== woodM) { m.onBeforeCompile = b.onBeforeCompile; m.customProgramCacheKey = b.customProgramCacheKey; m.side = THREE.DoubleSide; } if (fade) { m.transparent = true; m.opacity = .5; } const e = new THREE.Mesh(g, m); e.castShadow = e.receiveShadow = !lite; e.frustumCulled = false; e.scale.setScalar(.01); grp.add(e); };
+    for (const f of [false, true]) { add(slice(src, gun)[0].g, base, f); add(woodG, woodM, f); } return grp;
+  }
+  function smash(cart, src, base, scene, { dx, dz, power = 1, lite, tex, ground, onHit, gun }) {
     cart.g.updateWorldMatrix(true, false); const P = new V3(), Q = new Q4(), S = new V3(); cart.g.matrixWorld.decompose(P, Q, S); const grp = new THREE.Group(), list = [], m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.side = THREE.DoubleSide;
-    warm(src, tex);
+    if (!gun) warm(src, tex);
     const wm = woodM.clone(), kick = (b, o) => { b.v.set(dx * (1.6 + Math.random() * 1.6) + o.x * 2.6, 1.6 + Math.random() * 2.2, dz * (1.6 + Math.random() * 1.6) + o.z * 2.6).multiplyScalar(power); b.w.set(rr(9), rr(9), rr(9)); };
     const add = (mesh, size, wheel, mass) => { mesh.castShadow = !lite; mesh.receiveShadow = !lite; mesh.frustumCulled = false; grp.add(mesh); const b = new Body(mesh, size, wheel, mass); kick(b, mesh.position.clone().sub(P)); list.push(b); return b; };
-    for (const c of slice(src)) { const e = new THREE.Mesh(c.g, m); e.position.copy(c.c).multiply(S).applyQuaternion(Q).add(P); e.quaternion.copy(Q); e.scale.copy(S); const b = add(e, c.s.clone().multiply(S), c.wheel, c.wheel ? 1 : 1.5);
+    for (const c of slice(src, gun)) { const e = new THREE.Mesh(c.g, m); e.position.copy(c.c).multiply(S).applyQuaternion(Q).add(P); e.quaternion.copy(Q); e.scale.copy(S); const b = add(e, c.s.clone().multiply(S), c.wheel, c.k === 'nong' ? 7 : c.wheel ? 1 : 1.5); if (c.k === 'nong') { b.v.multiplyScalar(.6); b.w.multiplyScalar(.3); }
       // bánh xe văng thẳng đứng rồi tự lăn đi
       if (c.wheel) { const f = new V3(0, 0, 1).applyQuaternion(Q), side = new V3(Math.sign(c.c.x), 0, 0).applyQuaternion(Q), s = (f.x * dx + f.z * dz >= 0 ? 1 : -1) * (2.4 + Math.random() * 2.2) * power; b.v.copy(f).multiplyScalar(s).addScaledVector(side, .5 + Math.random() * .7); b.v.y = 1 + Math.random() * 1.6; b.w.set(1, 0, 0).applyQuaternion(Q).multiplyScalar(s / (c.s.y * S.y / 2)); b.w.addScaledVector(f, rr(1.2)); } }
     for (let i = 0; i < (lite ? 6 : 18); i++) { const e = new THREE.Mesh(woodG, wm), s = new V3(.25 + Math.random() * .5, .03 + Math.random() * .02, .05 + Math.random() * .08); e.scale.copy(s); e.position.set(P.x + rr(1), P.y + .4 + Math.random() * .7, P.z + rr(1)); e.quaternion.setFromEuler(new THREE.Euler(rr(6), rr(6), rr(6))); const b = add(e, s, false, .3); b.v.multiplyScalar(1.25); }
@@ -120,6 +128,22 @@
       for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .013, C.y + y * .013, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true;
     });
   }
+  // ---------- Pháo đang dùng: bánh lăn theo quãng đường, kể cả lúc giật lùi sau khi bắn; lên xuống bờ thì nghiêng theo nền ----------
+  const noWheel = new Map(), W1 = new V3();
+  function setupGun(o, src, lite) {
+    const [gun, man] = o.actors, c = o.gun = { gun, man, c0: gun.g.position.clone(), m0: man.g.position.clone(), wheels: [], last: null, cy: 0, my: 0, tilt: 0, loose: false }; gun.g.updateWorldMatrix(true, true); const inv = gun.g.matrixWorld.clone().invert(), l = []; gun.obj.traverse(e => { if (e.isMesh) l.push(e); });
+    let mat, bone = null; for (const m of l) { mat = m.material; if (m.isSkinnedMesh) bone = m.skeleton.bones[0];
+      if (!noWheel.has(m.geometry)) { const g = m.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, id = i => ix ? ix.getX(i) : i, keep = [], a = new V3(); for (let i = 0; i < N; i += 3) { let x = 0, y = 0; for (let j = 0; j < 3; j++) { m.getVertexPosition(id(i + j), a); a.applyMatrix4(m.matrixWorld).applyMatrix4(inv); x += a.x / 3; y += a.y / 3; } if (!(Math.abs(x) > .355 && y < .42)) keep.push(id(i), id(i + 1), id(i + 2)); } const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox; noWheel.set(g, n); }
+      m.geometry = noWheel.get(m.geometry); }
+    for (const p of slice(src, true)) if (p.wheel) { const e = new THREE.Mesh(p.g, mat); e.position.copy(p.c); e.castShadow = !lite; e.receiveShadow = !lite; e.frustumCulled = false; gun.g.add(e); e.updateWorldMatrix(true, false); const spin = new THREE.Group(); gun.g.add(spin); spin.position.copy(p.c); spin.updateWorldMatrix(true, false); spin.attach(e); if (bone) bone.attach(spin); c.wheels.push({ e, r: p.s.y / 2 }); }
+  }
+  function driveGun(o, d, big, wade) {
+    const c = o.gun; if (!c || c.loose || d <= 0) return; const p = o.root.position, yaw = o.body.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), k = c.gun.g.scale.y * big;
+    c.wheels[0].e.getWorldPosition(W1); if (c.last) { const go = (W1.x - c.last.x) * fx + (W1.z - c.last.z) * fz; if (Math.abs(go) < 1.5) for (const w of c.wheels) w.e.rotation.x += go / (w.r * k); } else c.last = new V3(); c.last.copy(W1);
+    const base = wade(p.z), gy = z => (wade(p.z + z * big * fz) - base) / big, s = c.gun.g.scale.y, yF = gy(c.c0.z + .2 * s), yB = gy(c.c0.z - .7 * s), f = 1 - Math.exp(-d * 16); c.tilt += (clamp(Math.atan2(yB - yF, .9 * s), -.5, .5) - c.tilt) * f; c.cy += ((yF + yB) / 2 - c.cy) * f; c.my += (gy(c.m0.z) - c.my) * f;
+    c.gun.g.rotation.x = c.tilt; c.gun.g.position.y = c.c0.y + c.cy - .25 * s * Math.sin(c.tilt); c.man.g.position.y = c.m0.y + c.my;
+  }
+  function releaseGun(o) { const c = o.gun; c.loose = true; c.gun.g.visible = false; return c; }
   function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; [...c.reins, ...c.shafts, c.strap].forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
-  window.XE = { slice, warm, smash, step, clear, setup, drive, release, count: () => wrecks.length };
+  window.XE = { slice, warm, prep, smash, step, clear, setup, drive, release, setupGun, driveGun, releaseGun, count: () => wrecks.length };
 })();
