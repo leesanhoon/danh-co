@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#9aa7ad;font:14px sans-serif"><script src="../vendor/three.js"></script><script>
+// ?m=linh,vua&d=models&yaw=0&h=.34 : chụp cận mặt từng mẫu (theo xương head, không có xương thì theo đỉnh mẫu)
+const q=new URLSearchParams(location.search),M=q.get('m').split(','),D=q.get('d')||'models',cols=+(q.get('cols')||4),rows=Math.ceil(M.length/cols),Y=(q.get('yaw')||'0').split(',').map(Number);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;r.setScissorTest(true);document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x9aa7ad);s.add(new THREE.HemisphereLight(0xffffff,0x777766,2));const l=new THREE.DirectionalLight(0xffffff,3);l.position.set(-3,4,5);s.add(l);
+(async()=>{const L=new THREE.GLTFLoader(),W=innerWidth/cols,H=innerHeight/rows,V=q.get('at')?JSON.parse(q.get('at')):{};window.info=[];for(let i=0;i<M.length;i++){const g=(await L.loadAsync('../'+D+'/'+M[i]+'.glb')).scene;s.add(g);g.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(g),hd=g.getObjectByName('head'),c=new THREE.Vector3();if(V[M[i]])c.fromArray(V[M[i]]);else if(hd){hd.getWorldPosition(c);c.y+=.09}else c.set(0,b.max.y-.16,0);
+const y=Y[i%Y.length],h=+(q.get('h')||.34),k=h/2,a=W/H,cam=new THREE.OrthographicCamera(-k*a,k*a,k,-k,-5,10);cam.position.set(c.x+Math.sin(y),c.y,c.z+Math.cos(y));cam.lookAt(c);const X=(i%cols)*W,Z=innerHeight-((i/cols|0)+1)*H;r.setViewport(X,Z,W,H);r.setScissor(X,Z,W,H);r.render(s,cam);s.remove(g);info.push([M[i],c.toArray().map(x=>+x.toFixed(2))]);
+const t=document.createElement('div');t.textContent=M[i];t.style.cssText=`position:fixed;left:${X+6}px;top:${(i/cols|0)*H+4}px;color:#fff;background:#0008;padding:2px 6px`;document.body.append(t)}window.done=1})().catch(e=>{window.done='LOI '+e.stack})
+</script>

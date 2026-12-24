@@ -32,8 +32,9 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
   const rgb = (h, s, l) => { const f = n => { const k = (n + h / 30) % 12; return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
   // Tô lại màu phe trên ảnh da của mẫu: đỏ -> xanh đen cho phe đen
   const isRed = (h, s) => (h < 22 || h > 338) && s > .33;
+  const redK = (h, s, l) => h < 22 || h > 338 ? Math.max(0, Math.min(1, (s - .25) / .25)) * Math.max(0, Math.min(1, (.72 - l) / .2)) : 0; // vải đỏ sáng hơn, da thì không; chuyển dần để khỏi loang
   // Tượng đá: trắng ngà hoặc đen tuyền, giữ vàng của vương miện và ánh phép
-  const statue = w => (h, s, l) => h > 165 && h < 205 && s > .45 && l > .3 ? (w ? null : [282, Math.min(1, s * 1.1), l]) : h > 32 && h < 58 && s > .42 && l > .22 ? [42, .62, Math.min(.62, l * 1.15)] : isRed(h, s) ? (w ? [36, .18, .20 + l * .6] : [255, .18, .06 + l * .32]) : w ? [38, .16, .20 + l * .33] : [226, .15, .06 + l * .30];
+  const statue = w => (h, s, l) => h > 165 && h < 205 && s > .45 && l > .3 ? (w ? null : [282, Math.min(1, s * 1.1), l]) : h > 32 && h < 58 && s > .42 && l > .22 ? [42, .62, Math.min(.62, l * 1.15)] : w ? [38, .17, .20 + l * (.33 + .27 * redK(h, s, l))] : [226 + 29 * redK(h, s, l), .16, .06 + l * .31];
   const PAINT = VUA ? Object.fromEntries(['vua', 'hau', 'tuong', 'ma', 'xe', 'tot'].map(n => ['cv_' + n, { 1: statue(true), '-1': statue(false) }])) : {
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
@@ -43,6 +44,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
   };
+  const SI_DA = l => [22, .34, l * .74]; // da sĩ gốc trắng bệch, tóc ánh xanh: chỉnh riêng, không nhuộm theo áo
   // Vùng đầu và bàn tay trên ảnh da (theo xương): trong đó giữ nguyên màu da
   function skinMask(name, w, h) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 3;
@@ -55,7 +57,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     const im = tex.image, k = opt.lite ? .5 : 1;
     const t = canvas(im.width * k | 0, im.height * k | 0, (c, w, h) => {
       c.drawImage(im, 0, 0, w, h); const d = c.getImageData(0, 0, w, h), p = d.data, mk = skin && skinMask(skin, w, h);
-      for (let i = 0; i < p.length; i += 4) { const [a, b, l] = hsl(p[i], p[i + 1], p[i + 2]), o = mk && mk[i + 3] > 100 && a > 4 && a < 48 && b > .1 && !(skin === 'vua' && a > 30 && b > .45) ? null : fn(a, b, l); if (o) { const q = rgb(o[0], Math.min(1, o[1]), Math.min(1, o[2])); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; } }
+      for (let i = 0; i < p.length; i += 4) { const [a, b, l] = hsl(p[i], p[i + 1], p[i + 2]), o = mk && mk[i + 3] > 100 && a > 4 && a < 48 && b > .1 && !(skin === 'vua' && a > 30 && b > .45) ? (skin === 'si' && l > .45 ? SI_DA(l) : null) : skin === 'si' && mk[i + 3] > 100 && (l < .5 || b < .3) ? (l < .5 ? [24, .12, Math.min(.16, l * .6)] : SI_DA(l)) : fn(a, b, l); if (o) { const q = rgb(o[0], Math.min(1, o[1]), Math.min(1, o[2])); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; } }
       c.putImageData(d, 0, 0);
     });
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
@@ -65,7 +67,25 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
     if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
-    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, name); return matCache[k] = o;
+    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
+  }
+
+  // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
+  const FACE = { linh: [.62, 0, 1], vua: [.71, 0, 1], si: [.76, 0, 1], cv_vua: [.69, 0, 1], cv_hau: [.73, 0, 1], cv_tuong: [.57, 0, 1], cv_tot: [.62, 0, 1] }, faceTex = {};
+  function faceOn(m, name, side) {
+    if (!faceTex[name]) return; const [cy, z0, z1] = FACE[name], old = m.onBeforeCompile, key = 'mat' + name + side + (opt.lite ? 'n' : ''); m.customProgramCacheKey = () => key;
+    m.onBeforeCompile = (s, r) => {
+      old.call(m, s, r); s.uniforms.faceMap = { value: faceTex[name] };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vFP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFP=vec4(position,normal.z);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFP;uniform sampler2D faceMap;')
+        .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+vec4 fc=texture2D(faceMap,vec2(vFP.x,vFP.y-(${cy.toFixed(3)}))/.28+.5);float fa=fc.a*smoothstep(.02,.25,vFP.w)*step(${z0.toFixed(3)},vFP.z)*step(vFP.z,${z1.toFixed(3)});
+${VUA ? `float fl=dot(fc.rgb,vec3(.3,.59,.11));fc.rgb=${side > 0 ? 'vec3(.60,.49,.33)*(.04+1.35*fl)' : 'vec3(.135,.15,.25)*(.04+1.8*fl)'};` : ''}
+diffuseColor.rgb=mix(diffuseColor.rgb,fc.rgb,fa);`)
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nroughnessFactor=mix(roughnessFactor,.58,fa);metalnessFactor*=1.-fa;')
+        .replace('#include <clearcoat_normal_fragment_begin>', 'normal=normalize(mix(normal,nonPerturbedNormal,fa*.85));\n#include <clearcoat_normal_fragment_begin>')
+        .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance=mix(totalEmissiveRadiance,fc.rgb*.16,fa);\n#include <lights_physical_fragment>');
+    };
   }
 
   // Nhìn gần: sợi vải dệt, kim loại gõ búa, viền sáng ngược nắng, gấu áo lấm bụi
@@ -82,7 +102,7 @@ float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0})
 diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : '.55'});`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float wv=sin((vBP.x+vBP.z)*300.)*sin(vBP.y*300.),hm=n3(vBP*70.)*2.6,hh=mix(wv*.55,hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);normal=normalize(abs(dt)*normal+gd);}`)
+{float wv=sin((vBP.x+vBP.z)*300.)*sin(vBP.y*300.),hm=n3(vBP*70.)*2.6,hh=mix(${VUA ? 'hm*.35' : 'wv*.55'},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);normal=normalize(abs(dt)*normal+gd);}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK);}');
     };
   }
@@ -289,6 +309,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
     await Promise.all([...names.map(k => [k, dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
+    await Promise.all(names.filter(k => FACE[k]).map(async k => { const t = await new THREE.TextureLoader().loadAsync('tex/mat/' + k + '.webp' + q).catch(() => null); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceTex[k] = t; } })); // thiếu ảnh thì dùng mặt gốc
     if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
     if (!VUA) makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost();
