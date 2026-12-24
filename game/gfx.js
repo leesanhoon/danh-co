@@ -334,7 +334,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.labels = f => { labelsOn = f; pieces.forEach(dress); };
 
   // ---------- Bàn cờ ----------
-  API.set = function (b) { XE.clear(); camHold = false; camNext = null; tweens.length = 0; show = null; API.speed = 1; slowT = 0; cine.all = false; cine.on = false; cine.w = 0; cine.move = null; cine.hide = new Set(); API.onCine && API.onCine(false); mood('choi'); if (foe && !dying.has(foe)) drop(foe); foe = null; dying.forEach(drop); dying.clear(); pieces.forEach(drop); pieces.clear(); for (let s = 0; s < NS; s++) if (b[s]) { const o = makePiece(b[s]); o.root.position.set(X(s), 0, Z(s)); pieces.set(s, o); } API.mark({}); };
+  API.set = function (b) { XE.clear(); camHold = false; camNext = null; lane = null; tweens.length = 0; show = null; API.speed = 1; slowT = 0; cine.all = false; cine.on = false; cine.w = 0; cine.move = null; cine.hide = new Set(); API.onCine && API.onCine(false); mood('choi'); if (foe && !dying.has(foe)) drop(foe); foe = null; dying.forEach(drop); dying.clear(); pieces.forEach(drop); pieces.clear(); for (let s = 0; s < NS; s++) if (b[s]) { const o = makePiece(b[s]); o.root.position.set(X(s), 0, Z(s)); settle(o); pieces.set(s, o); } API.mark({}); };
   API.mark = function ({ sel = -1, to = [], b, last, check = -1 }) {
     const at = (m, s) => { m.visible = s >= 0; if (s >= 0) { m.position.x = X(s); m.position.z = Z(s); m.position.y = flat ? .08 : .06; } }; at(ring, sel); at(checkRing, check); at(lastA, last ? last[0] : -1); at(lastB, last ? last[1] : -1);
     const Q = new THREE.Matrix4(); let i = 0, j = 0; for (const s of to) { Q.makeTranslation(X(s), flat ? .5 : .08, Z(s)); if (b && b[s]) caps.setMatrixAt(j++, Q); else dots.setMatrixAt(i++, Q); } dots.count = i; caps.count = j; dots.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
@@ -380,11 +380,14 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (cut || cine.fresh) { cine.p.copy(cine.pos); cine.l.copy(cine.look); cine.f = fov; cine.fresh = false; } pieces.forEach(dress); o.lab.visible = v.lab.visible = false;
   }
   const backlight = (P, c) => { const x = P.x - c.x, z = P.z - c.z, l = Math.hypot(x, z) || 1; rim.position.set(P.x + x / l * 5.5 - z / l * 2, 5.2, P.z + z / l * 5.5 + x / l * 2); rim.target.position.set(P.x, 1, P.z); };
-  function blockers(c, P, o, v) { const hide = []; for (const q of pieces.values()) if (q !== o && q !== v) { const a = q.root.position, ux = P.x - c.x, uz = P.z - c.z, L2 = ux * ux + uz * uz, k = ((a.x - c.x) * ux + (a.z - c.z) * uz) / L2, e = Math.hypot(c.x + ux * k - a.x, c.z + uz * k - a.z); if (k > -.3 && k < .95 && e < 1.2 + .9 * Math.max(0, k)) hide.push(q); } return hide; }
+  function blockers(c, P, o, v) { const hide = []; for (const q of pieces.values()) if (q !== o && q !== v) { const a = q.root.position; if (lane) { const l = (a.x - lane.x) * lane.dx + (a.z - lane.z) * lane.dz, w = Math.abs((a.x - lane.x) * lane.dz - (a.z - lane.z) * lane.dx); if (w < 1.5 && l > -4.5 && l < 3) { hide.push(q); continue; } } const ux = P.x - c.x, uz = P.z - c.z, L2 = ux * ux + uz * uz, k = ((a.x - c.x) * ux + (a.z - c.z) * uz) / L2, e = Math.hypot(c.x + ux * k - a.x, c.z + uz * k - a.z); if (k > -.3 && k < .95 && e < 1.2 + .9 * Math.max(0, k)) hide.push(q); } return hide; }
   function unshot() { cine.move = null; cine.on = false; cine.hide = new Set(); pieces.forEach(dress); }
   const hitStop = (t = .16, k = .12) => { slowT = t; slowK = k; };
   const dying = new Set(); let foe = null; // foe: quân đang bị đánh, đã rời bàn cờ nhưng vẫn phải cử động
-  const home = o => face(o, 0, -o.side, .22);
+  // Xe dài hơn khoảng đất sát sông, nên ở hàng ven sông nó đứng dọc theo bờ, quay vào giữa bàn
+  const homeDir = (o, z = o.root.position.z) => o.cart && Math.abs(z) < 2.6 ? [o.root.position.x > .1 ? -1 : 1, 0] : [0, -o.side];
+  const home = o => face(o, ...homeDir(o), .22), settle = o => { if (o.cart) o.body.rotation.y = Math.atan2(...homeDir(o)); };
+  let lane = null; // dải đất xe đang húc: quân đứng trong đó tạm ẩn
   // Xe bị ăn: xe gãy rời từng bộ phận, người đánh xe văng ra, ngựa chồm lên rồi ngã
   let hunter = null; const woodTex = n => 'tex/dark_wood_' + n + '.webp' + (opt.v ? '?v=' + opt.v : '');
   async function wreck(v, dx, dz, fling) {
@@ -524,13 +527,27 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   };
   // Lật quân úp: vỏ đất rung lên rồi vỡ, quân thật bước ra; bàn phẳng thì lật đĩa
   API.flip = async function (s, p, quick) {
-    const o = pieces.get(s); if (!o) return; const put = () => { drop(o); const n = makePiece(p); n.root.position.copy(o.root.position); n.body.rotation.y = o.body.rotation.y; pieces.set(s, n); return n; }; snd('lat');
+    const o = pieces.get(s); if (!o) return; const put = () => { drop(o); const n = makePiece(p); n.root.position.copy(o.root.position); n.body.rotation.y = o.body.rotation.y; settle(n); pieces.set(s, n); return n; }; snd('lat');
     if (flat) { const y = o.disc.rotation.y; await tween(.14, u => { o.disc.rotation.set(0, y, PI / 2 * u); o.disc.position.y = .9 * u; }); const n = put(); await tween(.14, u => { n.disc.rotation.set(0, y, -PI / 2 * (1 - u)); n.disc.position.y = .9 * (1 - u); }); return; }
     const x = X(s), z = Z(s); await tween(quick ? .12 : .42, u => { o.body.rotation.z = .07 * u * Math.sin(u * 40); }); const n = put(); shatter(x, 1.3, z, o.side, 0, 0); if (!quick) { ringDust(x, z, 10, .6); orbit.shake = .16; act(n, 'attack', true, .05, 1.3); }
     await tween(.22, u => n.body.scale.setScalar(BIG * (.7 + .3 * ease(u)))); await wait(quick ? .05 : .5); act(n, 'idle', false, .2);
   };
   API.move = async function (from, to, fight, x, more) { if (more && more.flip) await API.flip(from, more.flip, fight !== 'day'); if (more && more.ep) await retreat(more.cap, to); await moveOne(from, to, fight); if (more && more.rook) await vault(...more.rook); if (more && more.promo) await API.promote(to, more.promo); };
   const moveOne = async function (from, to, fight) { const war = !flat && pieces.has(to) && fight && fight !== 'nhanh'; if (war) mood('danh'); try { await perform(from, to, fight); } finally { API.speed = 1; if (war) mood('choi'); } };
+  async function charge(o, v, p, L, x, z, dx, dz) {
+    const T = new V3(x, 0, z);
+      const k = Math.max(0, L - 2.1), run = Math.min(k, 7); angle(mid(p, T), dx, dz, o, v, { ang: 2.5, d: 6.5, h: 1.5, ly: 1.1, fov: 44, cut: false }); act(v, 'guard', false, .2); if (k - run > .1) await go(o, p.x + dx * (k - run), p.z + dz * (k - run), 'run', 13); { const h = Math.max(0, L - 4.6), q = Math.hypot(x - p.x, z - p.z); if (q > 4.7) await go(o, x - dx * 4.6, z - dz * 4.6, 'run', 11); } angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); hitStop(.35, .4); await go(o, x - dx * (L - k), z - dz * (L - k), 'run', 11);
+      { // cú húc đầu bị chặn lại: hai bên ghì nhau, đối thủ đánh trả, xe lùi lấy đà
+        const V = v.root.position, x0 = p.x, z0 = p.z, bx = V.x, bz = V.z; clash(new V3(x - dx * .7, 1.3, z - dz * .7), 1.5); orbit.shake = .4; snd('huc', { gain: .6 }); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 5.6, h: .8, ly: 1.4, fov: 42, drift: .3 }); act(o, 'run', false, .1, 1.2); act(v, 'guard', false, .1); let n = 0;
+        await tween(.8, u => { const k = .65 * u + .06 * Math.sin(u * 22); p.x = x0 + dx * k; p.z = z0 + dz * k; V.x = bx + dx * k; V.z = bz + dz * k; if (n++ % 4 === 0) { dust(V.x, V.z, 1, .8); for (let i = 0; i < 3; i++) spark1(V.x - dx * .6, 1.2, V.z - dz * .6, rr(5), 1 + Math.random() * 3, rr(5), .3); } });
+        await strike(v, o, 'trung'); act(o, 'attack', true, .1, 1.2); snd('ngua'); angle(mid(p, V), dx, dz, o, v, { ang: 2.3, d: 6, h: 1.4, ly: 1.4, fov: 42 }); const a = p.clone(), b = V.clone(); await tween(.55, u => { const e = ease(u); p.x = a.x + (x0 - dx * .5 - a.x) * e; p.z = a.z + (z0 - dz * .5 - a.z) * e; V.x = b.x + (bx - b.x) * e; V.z = b.z + (bz - b.z) * e; });
+        act(v, 'attack', true, .1, 1.3); snd('reo', { gain: .25, max: 1.2 }); angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); await wait(.35); hitStop(.3, .4); await go(o, x - dx * 1.7, z - dz * 1.7, 'run', 11);
+      }
+      orbit.shake = .6; sparks(x - dx * .4, 1.1, z - dz * .4, dx, dz, 46); chips(x, .2, z, 16, 1, dx, dz); ringDust(x, z, 12, .9); hitStop(.2); snd('huc');
+      hitStop(.45, .22); const V = v.root.position, f = fall(v, -dx, -dz, 1.5, -.9, 3.2); angle(new V3(x - dx * .6, 0, z - dz * .6), dx, dz, o, v, { ang: 1.75, d: 6.4, h: .55, ly: 1.7, fov: 46 }); const g = o.body.rotation.y; // xe trượt ngang phanh lại, bánh toé lửa
+      act(o, 'run', false, .1, 1.4); const x0 = p.x, z0 = p.z; await tween(.75, u => { const e = 1 - (1 - u) * (1 - u); p.x = x0 + (x - x0) * e; p.z = z0 + (z - z0) * e; o.body.rotation.y = g + 1.15 * Math.sin(PI / 2 * e); if (u < .8) { dust(p.x, p.z, 1, 1); spark1(p.x - dx * .8, .12, p.z - dz * .8, dx * 3 + rr(4), 1 + Math.random() * 2, dz * 3 + rr(4), .4); } }); ringDust(p.x, p.z, 10, .7); act(o, 'idle', false, .3);
+      angle(new V3(p.x, 0, p.z), dx, dz, o, v, { ang: .75, d: 5.8, h: .7, ly: 1.2, fov: 42, drift: .35 }); await wait(1.2); return f;
+  }
   async function perform(from, to, fight) {
     const o = pieces.get(from), v = pieces.get(to), x = X(to), z = Z(to), p = o.root.position; pieces.delete(from); pieces.set(to, o); foe = v || null; hunter = o;
     const dx0 = x - p.x, dz0 = z - p.z, L = Math.hypot(dx0, dz0), dx = dx0 / L, dz = dz0 / L;
@@ -559,18 +576,15 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
       boom(hx, .7, hz, 1.15); ringDust(hx, hz, 16, 1.1); chips(hx, .2, hz, 26, 1.3); orbit.shake = .9; hitStop(.5, .2); API.onSound && API.onSound('no'); const f = fall(v, dx, dz, 1, .8, 3.4); await wait(.5); boom(x + dx, .4, z + dz, .6); await wait(1.0); play(o.actors[1], 'jump', true); angle(P1, dx, dz, o, v, { ang: .7, d: 4.6, h: .8, ly: 1.2, fov: 40, drift: .3 }); for (let i = 0; i < 5; i++) puff(s.x, s.y, s.z, { vy: .5, d: 1.6, a: .4, k0: .2, k1: 1, wait: i * .2 }); await wait(1.2); unshot(); await go(o, x, z, 'walk', 9); act(o, 'idle'); await Promise.all([f, home(o)]); return;
     }
     const at = r => new V3(x - dx * r, 0, z - dz * r);
-    if (o.t === 5) { // xe: lao thẳng, húc văng
-      const k = Math.max(0, L - 2.1), run = Math.min(k, 7); angle(mid(p, T), dx, dz, o, v, { ang: 2.5, d: 6.5, h: 1.5, ly: 1.1, fov: 44, cut: false }); act(v, 'guard', false, .2); if (k - run > .1) await go(o, p.x + dx * (k - run), p.z + dz * (k - run), 'run', 13); { const h = Math.max(0, L - 4.6), q = Math.hypot(x - p.x, z - p.z); if (q > 4.7) await go(o, x - dx * 4.6, z - dz * 4.6, 'run', 11); } angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); hitStop(.35, .4); await go(o, x - dx * (L - k), z - dz * (L - k), 'run', 11);
-      { // cú húc đầu bị chặn lại: hai bên ghì nhau, đối thủ đánh trả, xe lùi lấy đà
-        const V = v.root.position, x0 = p.x, z0 = p.z, bx = V.x, bz = V.z; clash(new V3(x - dx * .7, 1.3, z - dz * .7), 1.5); orbit.shake = .4; snd('huc', { gain: .6 }); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 5.6, h: .8, ly: 1.4, fov: 42, drift: .3 }); act(o, 'run', false, .1, 1.2); act(v, 'guard', false, .1); let n = 0;
-        await tween(.8, u => { const k = .65 * u + .06 * Math.sin(u * 22); p.x = x0 + dx * k; p.z = z0 + dz * k; V.x = bx + dx * k; V.z = bz + dz * k; if (n++ % 4 === 0) { dust(V.x, V.z, 1, .8); for (let i = 0; i < 3; i++) spark1(V.x - dx * .6, 1.2, V.z - dz * .6, rr(5), 1 + Math.random() * 3, rr(5), .3); } });
-        await strike(v, o, 'trung'); act(o, 'attack', true, .1, 1.2); snd('ngua'); angle(mid(p, V), dx, dz, o, v, { ang: 2.3, d: 6, h: 1.4, ly: 1.4, fov: 42 }); const a = p.clone(), b = V.clone(); await tween(.55, u => { const e = ease(u); p.x = a.x + (x0 - dx * .5 - a.x) * e; p.z = a.z + (z0 - dz * .5 - a.z) * e; V.x = b.x + (bx - b.x) * e; V.z = b.z + (bz - b.z) * e; });
-        act(v, 'attack', true, .1, 1.3); snd('reo', { gain: .25, max: 1.2 }); angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); await wait(.35); hitStop(.3, .4); await go(o, x - dx * 1.7, z - dz * 1.7, 'run', 11);
-      }
-      orbit.shake = .6; sparks(x - dx * .4, 1.1, z - dz * .4, dx, dz, 46); chips(x, .2, z, 16, 1, dx, dz); ringDust(x, z, 12, .9); hitStop(.2); snd('huc');
-      hitStop(.45, .22); const V = v.root.position, f = fall(v, -dx, -dz, 1.5, -.9, 3.2); angle(new V3(x - dx * .6, 0, z - dz * .6), dx, dz, o, v, { ang: 1.75, d: 6.4, h: .55, ly: 1.7, fov: 46 }); const g = o.body.rotation.y; // xe trượt ngang phanh lại, bánh toé lửa
-      act(o, 'run', false, .1, 1.4); const x0 = p.x, z0 = p.z; await tween(.75, u => { const e = 1 - (1 - u) * (1 - u); p.x = x0 + (x - x0) * e; p.z = z0 + (z - z0) * e; o.body.rotation.y = g + 1.15 * Math.sin(PI / 2 * e); if (u < .8) { dust(p.x, p.z, 1, 1); spark1(p.x - dx * .8, .12, p.z - dz * .8, dx * 3 + rr(4), 1 + Math.random() * 2, dz * 3 + rr(4), .4); } }); ringDust(p.x, p.z, 10, .7); act(o, 'idle', false, .3);
-      angle(new V3(p.x, 0, p.z), dx, dz, o, v, { ang: .75, d: 5.8, h: .7, ly: 1.2, fov: 42, drift: .35 }); await wait(1.2); await done(f); return;
+    if (o.t === 5) { // xe: lao thẳng, húc văng. Sát bờ sông thì đối thủ lùi vào trong, để cả ngựa lẫn thùng xe đứng hẳn trên bờ
+      const s = Math.sign(z), bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === s ? Math.max(0, 6.05 - Math.abs(z)) / Math.abs(dz) : 0, X1 = x + dx * bk, Z1 = z + dz * bk;
+      lane = bk ? { x: X1, z: Z1, dx, dz } : null;
+      try {
+        if (bk) { const q = v.root.position; cine.hide = new Set(blockers(q, q, o, v)); pieces.forEach(dress); face(v, -dx, -dz, .2); act(v, 'walk', false, .1, 1.6); await tween(.25 + bk * .14, u => { const e = ease(u); q.x = x + dx * bk * e; q.z = z + dz * bk * e; }); act(v, 'guard', false, .15); }
+        const f = await charge(o, v, p, L + bk, X1, Z1, dx, dz); await f;
+        if (bk) { const [hx, hz] = homeDir(o, z); await Promise.all([go(o, x, z, 'run', 5), face(o, hx, hz, .6)]); act(o, 'idle', false, .3); }
+      } finally { lane = null; }
+      await done(); return;
     }
     const big = o.t === 3 || o.t === 4, R0 = REACH[o.t] + (v.t === 5 ? .8 : beast(v) ? .5 : v.t === 6 ? .3 : 0), sz = Math.sign(z) * (z - dz * R0), bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === Math.sign(z) && sz < 1.75 ? (1.75 - sz) / Math.abs(dz) : 0, // đánh sát bờ sông: đối thủ lùi lại để người đánh đứng trên bệ đá
       k = Math.max(0, L + bk - R0); face(v, -dx, -dz, .3); if (bk) { const q = v.root.position; act(v, 'walk'); tween(.4, u => { q.x = x + dx * bk * u; q.z = z + dz * bk * u; }).then(() => act(v, 'idle')); }
