@@ -380,7 +380,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (cut || cine.fresh) { cine.p.copy(cine.pos); cine.l.copy(cine.look); cine.f = fov; cine.fresh = false; } pieces.forEach(dress); o.lab.visible = v.lab.visible = false;
   }
   const backlight = (P, c) => { const x = P.x - c.x, z = P.z - c.z, l = Math.hypot(x, z) || 1; rim.position.set(P.x + x / l * 5.5 - z / l * 2, 5.2, P.z + z / l * 5.5 + x / l * 2); rim.target.position.set(P.x, 1, P.z); };
-  function blockers(c, P, o, v) { const hide = []; for (const q of pieces.values()) if (q !== o && q !== v) { const a = q.root.position; if (lane) { const l = (a.x - lane.x) * lane.dx + (a.z - lane.z) * lane.dz, w = Math.abs((a.x - lane.x) * lane.dz - (a.z - lane.z) * lane.dx); if (w < 1.5 && l > -4.5 && l < 3) { hide.push(q); continue; } } const ux = P.x - c.x, uz = P.z - c.z, L2 = ux * ux + uz * uz, k = ((a.x - c.x) * ux + (a.z - c.z) * uz) / L2, e = Math.hypot(c.x + ux * k - a.x, c.z + uz * k - a.z); if (k > -.3 && k < .95 && e < 1.2 + .9 * Math.max(0, k)) hide.push(q); } return hide; }
+  function blockers(c, P, o, v) { const hide = []; for (const q of pieces.values()) if (q !== o && q !== v) { const a = q.root.position; if (lane) { const l = (a.x - lane.x) * lane.dx + (a.z - lane.z) * lane.dz, w = Math.abs((a.x - lane.x) * lane.dz - (a.z - lane.z) * lane.dx); if (w < 1.9 && l > -7 && l < 6.5) { hide.push(q); continue; } } const ux = P.x - c.x, uz = P.z - c.z, L2 = ux * ux + uz * uz, k = ((a.x - c.x) * ux + (a.z - c.z) * uz) / L2, e = Math.hypot(c.x + ux * k - a.x, c.z + uz * k - a.z); if (k > -.3 && k < .95 && e < 1.2 + .9 * Math.max(0, k)) hide.push(q); } return hide; }
   function unshot() { cine.move = null; cine.on = false; cine.hide = new Set(); pieces.forEach(dress); }
   const hitStop = (t = .16, k = .12) => { slowT = t; slowK = k; };
   const dying = new Set(); let foe = null; // foe: quân đang bị đánh, đã rời bàn cờ nhưng vẫn phải cử động
@@ -416,6 +416,29 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   // Một nhát trúng đích: vệt chém, tia lửa, khựng hình, đối thủ lùi lại
   function cut(o, v, dx, dz, y, k, push) { const p = o.root.position, V = v.root.position, a = V.x, b = V.z; swing(p.x, y, p.z, Math.atan2(dx, dz), k); sparks(V.x - dx * .35, y, V.z - dz * .35, dx, dz, 28); orbit.shake = .18; hitStop(.1); snd('chem'); act(v, hurt(v), true, .05); dust(a, b, 3, .7); tween(.2, u => { const e = ease(u) * push; V.x = a + dx * e; V.z = b + dz * e; const q = .8 * e; p.x += (V.x - dx * 1.2 - p.x) * q; p.z += (V.z - dz * 1.2 - p.z) * q; }); }
   // ---------- Giao đấu: hai bên đánh qua đỡ lại trước khi bên bị ăn thua ----------
+  // ---------- Chống lồng hình: mỗi quân là một chuỗi quả cầu bám theo khớp xương; hai quân đang đánh chạm nhau thì đẩy ra dọc theo trục đánh ----------
+  const HORSE = [['head', .17, 0, .24, .07], ['head', .17], ['neck', .27], ['ftFR', .1], ['ftFL', .1], ['loFR', .12], ['loFL', .12]], MAN = [['hips', .3], ['chest', .28]], ball = [];
+  function balls(o, out) {
+    let n = 0; const put = (v, r) => { const e = out[n++] || (out[n - 1] = { p: new V3(), r: 0 }); e.p.copy(v); e.r = r; }, w = new V3(), at = (x, y, z, r) => put(o.body.localToWorld(w.set(x, y, z)), r * BIG);
+    const bones = (a, L) => { a.nodes ||= {}; for (const [k, r, x = 0, y = 0, z = 0] of L) { const b = a.nodes[k] ||= a.obj.getObjectByName(k); if (b) put(b.localToWorld(w.set(x, y, z)), r * BIG); } }, trunk = a => { const h = a.nodes.neck, b = a.nodes.tail ||= a.obj.getObjectByName('tail'); if (!h || !b) return; const p = h.getWorldPosition(new V3()), q = b.getWorldPosition(new V3()); for (const k of [.25, .5, .75, .95]) { w.lerpVectors(p, q, k); w.y -= .18; put(w, .3 * BIG); } };
+    o.body.updateWorldMatrix(true, true);
+    if (o.t === 4) { bones(o.actors[0], HORSE); trunk(o.actors[0]); }
+    else if (o.t === 5) { bones(o.actors[1], HORSE); trunk(o.actors[1]); if (!o.cart || !o.cart.loose) { at(0, .5, -.75, .42); at(0, .5, -1.25, .42); } }
+    else if (o.t === 3) for (const z of [-.75, -.25, .25, .75]) at(0, .95, z, .55); else if (o.t === 6) for (const z of [-.5, 0, .55]) at(0, .5, z, .42); else bones(o.actors[0], MAN);
+    out.length = n; return out;
+  }
+  const bA = [], bB = [], gap = { need: 0 };
+  function apart(d) {
+    const o = hunter, v = foe || [...dying].find(q => q.cart); let need = 0; if (o && v && cine.on && o !== v) {
+      const a = o.root.position, b = v.root.position, ux = b.x - a.x, uz = b.z - a.z, l = Math.hypot(ux, uz); if (l > .4) {
+        const x = ux / l, z = uz / l, ox = (v.body.position.x - o.body.position.x), oz = (v.body.position.z - o.body.position.z); balls(o, bA); balls(v, bB);
+        for (const p of bA) for (const q of bB) { const ex = q.p.x - ox - p.p.x, ey = q.p.y - p.p.y, ez = q.p.z - oz - p.p.z, r = p.r + q.r, k = ex * x + ez * z, c = r * r - ex * ex - ey * ey - ez * ez; if (c > 0) need = Math.max(need, Math.sqrt(c + k * k) - k); }
+        need = Math.min(need, 3); gap.x = x; gap.z = z;
+      }
+    }
+    gap.need = need; gap.s = need > (gap.s || 0) ? (gap.s || 0) + (need - (gap.s || 0)) * Math.min(1, d * 30) : (gap.s || 0) * Math.exp(-d * 4) + need * (1 - Math.exp(-d * 4)); if (gap.s < .002) gap.s = 0;
+    for (const q of [...pieces.values(), ...dying, ...(foe ? [foe] : [])]) { const k = q === v ? .6 : q === o ? -.4 : 0; q.body.position.x = k * gap.s * (gap.x || 0); q.body.position.z = k * gap.s * (gap.z || 0); }
+  }
   const beast = o => o.t >= 3 && o.t <= 5, tops = o => beast(o) ? 1.75 : 1.5;
   const clash = (P, k = 1) => { sparks(P.x, P.y, P.z, 0, 0, Math.round(26 * k)); orbit.shake = Math.max(orbit.shake, .13 * k); hitStop(.08, .12); snd('va'); };
   const shove = (o, dx, dz, k, d = .22) => { const p = o.root.position, x = p.x, z = p.z; dust(x, z, 3, .7); return tween(d, u => { p.x = x + dx * k * ease(u); p.z = z + dz * k * ease(u); }); };
@@ -496,8 +519,8 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     // Mã: phi nước đại, tung mình nhảy qua đầu, quay lại chồm hai vó đạp xuống
     async 4(o, v, p, vx, vz, dx, dz) {
       const V = v.root.position; act(v, 'guard', false, .15); angle(mid(p, V), dx, dz, o, v, { ang: .55, d: 5.8, h: .4, ly: 1.7, fov: 46, cut: false }); act(o, 'attack', true, .1, 1.7); snd('ngua'); await wait(.4);
-      act(o, 'run', false, .1, .75); const x0 = p.x, z0 = p.z, L = Math.hypot(V.x - x0, V.z - z0) + 2.0; snd('luot'); hitStop(.7, .42);
-      await tween(.62, u => { p.x = x0 + dx * L * u; p.z = z0 + dz * L * u; p.y = 2.5 * Math.sin(PI * u); o.body.rotation.x = -.42 * Math.cos(PI * u); }); p.y = 0; o.body.rotation.x = 0;
+      act(o, 'run', false, .1, .75); const x0 = p.x, z0 = p.z, far = v.t === 5 || v.t === 3, L = Math.hypot(V.x - x0, V.z - z0) + (v.t === 5 ? 3.7 : far ? 3.1 : beast(v) ? 2.7 : 2.0); snd('luot'); hitStop(.7, .42);
+      await tween(far ? .78 : .62, u => { p.x = x0 + dx * L * u; p.z = z0 + dz * L * u; p.y = (far ? 3.5 : 2.5) * Math.sin(PI * u) ** .75; o.body.rotation.x = -.42 * Math.cos(PI * u); }); p.y = 0; o.body.rotation.x = 0;
       dust(p.x, p.z, 10, 1.2); orbit.shake = .35; face(v, dx, dz, .3); await face(o, -dx, -dz, .3); angle(mid(p, V), -dx, -dz, o, v, { ang: 1.25, d: 5.2, h: .7, ly: 1.7, fov: 42, push: .4 });
       act(o, 'attack', true, .08, 1.2); snd('ngua'); const x1 = p.x, z1 = p.z; tween(.7, u => { p.x = x1 - dx * .45 * ease(u); p.z = z1 - dz * .45 * ease(u); }); await wait(.42); hitStop(.4, .35); await wait(.36);
       sparks(V.x + dx * .4, 1.5, V.z + dz * .4, -dx, -dz, 50); ringDust(V.x, V.z, 18, 1); chips(V.x, .15, V.z, 20, 1.1, -dx, -dz); orbit.shake = .6; hitStop(.24, .08); snd('giam');
@@ -534,23 +557,26 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   };
   API.move = async function (from, to, fight, x, more) { if (more && more.flip) await API.flip(from, more.flip, fight !== 'day'); if (more && more.ep) await retreat(more.cap, to); await moveOne(from, to, fight); if (more && more.rook) await vault(...more.rook); if (more && more.promo) await API.promote(to, more.promo); };
   const moveOne = async function (from, to, fight) { const war = !flat && pieces.has(to) && fight && fight !== 'nhanh'; if (war) mood('danh'); try { await perform(from, to, fight); } finally { API.speed = 1; if (war) mood('choi'); } };
+  // Khoảng cách tâm tới tâm khi mũi ngựa kéo xe vừa chạm đối thủ, theo kích thước thật của mẫu
+  const touch = v => v.t === 5 ? 3.85 : v.t === 4 ? 3.3 : v.t === 3 ? 3.5 : v.t === 6 ? 3.0 : 2.4;
   async function charge(o, v, p, L, x, z, dx, dz) {
+    const R1 = touch(v), heavy = R1 > 2.5;
     const T = new V3(x, 0, z);
-      const k = Math.max(0, L - 2.1), run = Math.min(k, 7); angle(mid(p, T), dx, dz, o, v, { ang: 2.5, d: 6.5, h: 1.5, ly: 1.1, fov: 44, cut: false }); act(v, 'guard', false, .2); if (k - run > .1) await go(o, p.x + dx * (k - run), p.z + dz * (k - run), 'run', 13); { const h = Math.max(0, L - 4.6), q = Math.hypot(x - p.x, z - p.z); if (q > 4.7) await go(o, x - dx * 4.6, z - dz * 4.6, 'run', 11); } angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); hitStop(.35, .4); await go(o, x - dx * (L - k), z - dz * (L - k), 'run', 11);
+      const k = Math.max(0, L - R1), run = Math.min(k, 7); angle(mid(p, T), dx, dz, o, v, { ang: 2.5, d: 6.5, h: 1.5, ly: 1.1, fov: 44, cut: false }); act(v, 'guard', false, .2); if (k - run > .1) await go(o, p.x + dx * (k - run), p.z + dz * (k - run), 'run', 13); { const h = R1 + 2.5, q = Math.hypot(x - p.x, z - p.z); if (q > h + .1) await go(o, x - dx * h, z - dz * h, 'run', 11); } angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); hitStop(.35, .4); await go(o, x - dx * (L - k), z - dz * (L - k), 'run', 11);
       { // cú húc đầu bị chặn lại: hai bên ghì nhau, đối thủ đánh trả, xe lùi lấy đà
-        const V = v.root.position, x0 = p.x, z0 = p.z, bx = V.x, bz = V.z; clash(new V3(x - dx * .7, 1.3, z - dz * .7), 1.5); orbit.shake = .4; snd('huc', { gain: .6 }); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 5.6, h: .8, ly: 1.4, fov: 42, drift: .3 }); act(o, 'run', false, .1, 1.2); act(v, 'guard', false, .1); let n = 0;
+        const V = v.root.position, x0 = p.x, z0 = p.z, bx = V.x, bz = V.z; clash(new V3(x - dx * R1 * .45, 1.3, z - dz * R1 * .45), 1.5); orbit.shake = .4; snd('huc', { gain: .6 }); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: heavy ? 7 : 5.6, h: .8, ly: 1.4, fov: 42, drift: .3 }); act(o, 'run', false, .1, 1.2); act(v, 'guard', false, .1); let n = 0;
         await tween(.8, u => { const k = .65 * u + .06 * Math.sin(u * 22); p.x = x0 + dx * k; p.z = z0 + dz * k; V.x = bx + dx * k; V.z = bz + dz * k; if (n++ % 4 === 0) { dust(V.x, V.z, 1, .8); for (let i = 0; i < 3; i++) spark1(V.x - dx * .6, 1.2, V.z - dz * .6, rr(5), 1 + Math.random() * 3, rr(5), .3); } });
-        await strike(v, o, 'trung'); act(o, 'attack', true, .1, 1.2); snd('ngua'); angle(mid(p, V), dx, dz, o, v, { ang: 2.3, d: 6, h: 1.4, ly: 1.4, fov: 42 }); const a = p.clone(), b = V.clone(); await tween(.55, u => { const e = ease(u); p.x = a.x + (x0 - dx * .5 - a.x) * e; p.z = a.z + (z0 - dz * .5 - a.z) * e; V.x = b.x + (bx - b.x) * e; V.z = b.z + (bz - b.z) * e; });
-        act(v, 'attack', true, .1, 1.3); snd('reo', { gain: .25, max: 1.2 }); angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); await wait(.35); hitStop(.3, .4); await go(o, x - dx * 1.7, z - dz * 1.7, 'run', 11);
+        await strike(v, o, 'trung'); act(o, 'attack', true, .1, 1.2); snd('ngua'); angle(mid(p, V), dx, dz, o, v, { ang: 2.3, d: heavy ? 7 : 6, h: 1.4, ly: 1.4, fov: 42 }); const a = p.clone(), b = V.clone(); await tween(.55, u => { const e = ease(u); p.x = a.x + (x0 - dx * .5 - a.x) * e; p.z = a.z + (z0 - dz * .5 - a.z) * e; V.x = b.x + (bx - b.x) * e; V.z = b.z + (bz - b.z) * e; });
+        act(v, 'attack', true, .1, 1.3); snd('reo', { gain: .25, max: 1.2 }); angle(new V3(x - dx * .4, 0, z - dz * .4), dx, dz, o, v, { ang: .5, d: 5.6, h: .38, ly: 1.35, fov: 50 }); await wait(.35); hitStop(.3, .4); await go(o, x - dx * (R1 - .15), z - dz * (R1 - .15), 'run', 11);
       }
       orbit.shake = .6; sparks(x - dx * .4, 1.1, z - dz * .4, dx, dz, 46); chips(x, .2, z, 16, 1, dx, dz); ringDust(x, z, 12, .9); hitStop(.2); snd('huc');
-      hitStop(.45, .22); const V = v.root.position, f = fall(v, -dx, -dz, 1.5, -.9, 3.2); angle(new V3(x - dx * .6, 0, z - dz * .6), dx, dz, o, v, { ang: 1.75, d: 6.4, h: .55, ly: 1.7, fov: 46 }); const g = o.body.rotation.y; // xe trượt ngang phanh lại, bánh toé lửa
-      act(o, 'run', false, .1, 1.4); const x0 = p.x, z0 = p.z; await tween(.75, u => { const e = 1 - (1 - u) * (1 - u); p.x = x0 + (x - x0) * e; p.z = z0 + (z - z0) * e; o.body.rotation.y = g + 1.15 * Math.sin(PI / 2 * e); if (u < .8) { dust(p.x, p.z, 1, 1); spark1(p.x - dx * .8, .12, p.z - dz * .8, dx * 3 + rr(4), 1 + Math.random() * 2, dz * 3 + rr(4), .4); } }); ringDust(p.x, p.z, 10, .7); act(o, 'idle', false, .3);
+      hitStop(.45, .22); const V = v.root.position, f = fall(v, dx, dz, heavy ? .9 : 1.9, .9, heavy ? 1.4 : 2.6); angle(new V3(x - dx * .6, 0, z - dz * .6), dx, dz, o, v, { ang: 1.75, d: 6.4, h: .55, ly: 1.7, fov: 46 }); const g = o.body.rotation.y; // xe trượt ngang phanh lại, bánh toé lửa
+      act(o, 'run', false, .1, 1.4); const x0 = p.x, z0 = p.z; await tween(.75, u => { const e = 1 - (1 - u) * (1 - u); p.x = x0 + (heavy ? dx * .25 : x - x0) * e; p.z = z0 + (heavy ? dz * .25 : z - z0) * e; o.body.rotation.y = g + (heavy ? .3 : 1.15) * Math.sin(PI / 2 * e); if (u < .8) { dust(p.x, p.z, 1, 1); spark1(p.x - dx * .8, .12, p.z - dz * .8, dx * 3 + rr(4), 1 + Math.random() * 2, dz * 3 + rr(4), .4); } }); ringDust(p.x, p.z, 10, .7); act(o, 'idle', false, .3);
       angle(new V3(p.x, 0, p.z), dx, dz, o, v, { ang: .75, d: 5.8, h: .7, ly: 1.2, fov: 42, drift: .35 }); await wait(1.2); return f;
   }
   async function perform(from, to, fight) {
     const o = pieces.get(from), v = pieces.get(to), x = X(to), z = Z(to), p = o.root.position; pieces.delete(from); pieces.set(to, o); foe = v || null; hunter = o;
-    const dx0 = x - p.x, dz0 = z - p.z, L = Math.hypot(dx0, dz0), dx = dx0 / L, dz = dz0 / L;
+    const dx0 = x - p.x, dz0 = z - p.z; let L = Math.hypot(dx0, dz0); const dx = dx0 / L, dz = dz0 / L;
     if (flat || !fight && v || fight === 'nhanh') { // trượt gọn, không diễn
       const x0 = p.x, z0 = p.z; if (!flat) o.body.rotation.y = Math.atan2(dx, dz);
       await tween(clamp(L / 26, .22, .42), u => { const e = ease(u); p.x = x0 + dx0 * e; p.z = z0 + dz0 * e; p.y = Math.sin(PI * u) * .7; }); p.set(x, 0, z); if (v) { drop(v); foe = null; if (!flat) dust(x, z, 6); } API.onSound && API.onSound(v ? 'an' : 'dat', o.t); if (!flat) await home(o); return;
@@ -577,16 +603,19 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     }
     const at = r => new V3(x - dx * r, 0, z - dz * r);
     if (o.t === 5) { // xe: lao thẳng, húc văng. Sát bờ sông thì đối thủ lùi vào trong, để cả ngựa lẫn thùng xe đứng hẳn trên bờ
-      const s = Math.sign(z), bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === s ? Math.max(0, 6.05 - Math.abs(z)) / Math.abs(dz) : 0, X1 = x + dx * bk, Z1 = z + dz * bk;
+      const s = Math.sign(z), R1 = touch(v); let bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === s ? Math.max(0, 3.65 + R1 - Math.abs(z)) / Math.abs(dz) : 0;
+      { // đứng sát nhau quá thì một bên lùi ra cho đủ chỗ hai con ngựa
+        const lack = R1 + .3 - L - bk; if (lack > 0) { const ex = x + dx * (bk + lack), ez = z + dz * (bk + lack); if (Math.abs(ex) < HW + .6 && Math.abs(ez) < 12.6 && (Math.abs(dz) < .4 || Math.sign(dz) === s)) bk += lack; else { L += lack; act(o, 'walk', false, .1, 1.3); const a = p.clone(); await tween(.45, u => { p.x = a.x - dx * lack * ease(u); p.z = a.z - dz * lack * ease(u); }); } } }
+      const X1 = x + dx * bk, Z1 = z + dz * bk;
       lane = bk ? { x: X1, z: Z1, dx, dz } : null;
       try {
         if (bk) { const q = v.root.position; cine.hide = new Set(blockers(q, q, o, v)); pieces.forEach(dress); face(v, -dx, -dz, .2); act(v, 'walk', false, .1, 1.6); await tween(.25 + bk * .14, u => { const e = ease(u); q.x = x + dx * bk * e; q.z = z + dz * bk * e; }); act(v, 'guard', false, .15); }
         const f = await charge(o, v, p, L + bk, X1, Z1, dx, dz); await f;
-        if (bk) { const [hx, hz] = homeDir(o, z); await Promise.all([go(o, x, z, 'run', 5), face(o, hx, hz, .6)]); act(o, 'idle', false, .3); }
+        if (Math.hypot(x - p.x, z - p.z) > .05) { const [hx, hz] = homeDir(o, z); await Promise.all([go(o, x, z, 'run', 5), face(o, hx, hz, .6)]); act(o, 'idle', false, .3); }
       } finally { lane = null; }
       await done(); return;
     }
-    const big = o.t === 3 || o.t === 4, R0 = REACH[o.t] + (v.t === 5 ? .8 : beast(v) ? .5 : v.t === 6 ? .3 : 0), sz = Math.sign(z) * (z - dz * R0), bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === Math.sign(z) && sz < 1.75 ? (1.75 - sz) / Math.abs(dz) : 0, // đánh sát bờ sông: đối thủ lùi lại để người đánh đứng trên bệ đá
+    const big = o.t === 3 || o.t === 4, R0 = REACH[o.t] + (v.t === 5 ? big ? 1.55 : 1.05 : beast(v) ? big ? .85 : .5 : v.t === 6 ? .3 : 0), sz = Math.sign(z) * (z - dz * R0), bk = !VUA && Math.abs(dz) > .4 && Math.sign(dz) === Math.sign(z) && sz < 1.75 ? (1.75 - sz) / Math.abs(dz) : 0, // đánh sát bờ sông: đối thủ lùi lại để người đánh đứng trên bệ đá
       k = Math.max(0, L + bk - R0); face(v, -dx, -dz, .3); if (bk) { const q = v.root.position; act(v, 'walk'); tween(.4, u => { q.x = x + dx * bk * u; q.z = z + dz * bk * u; }).then(() => act(v, 'idle')); }
     shot(at(R0 * .5 - bk), dx, dz, o, v, big ? { d: 6.8, back: 1.0, h: 1.35, ly: 1.75, fov: 40 } : { d: 4.7, back: 1.3, h: 1.35, ly: 1.3, fov: 38 });
     if (k > .05) await go(o, p.x + dx * k, p.z + dz * k, 'run', SPEED[o.t] * 1.25); else await wait(.35);
@@ -642,7 +671,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     odd ^= 1; const half = opt.lite && !cine.on && !tweens.length; let pi = 0; if (!flat) for (const o of pieces.values()) { o.lag = (o.lag || 0) + d; if (half && (pi++ & 1) !== odd) continue; if (!o.still) for (const a of o.actors) a.mixer.update(o.lag); o.lag = 0; }
     if (halfShadow) R.shadowMap.needsUpdate = !!odd;
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
-    if (!flat && !VUA) { for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) if (o.cart) XE.drive(o, d, BIG, wadeY); XE.step(d); }
+    if (!flat && !VUA) { for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) if (o.cart) XE.drive(o, d, BIG, wadeY); apart(d); XE.step(d); }
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }
     checkRing.material.opacity = .55 + .4 * Math.sin(time * 7); ring.scale.setScalar(1 + .04 * Math.sin(time * 5));
@@ -664,5 +693,5 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.quality = () => botAO() || sharp(1) || botShadow() || botWater() || botGrass() || sharp(opt.lite ? .55 : .75);
   API.render = () => { if (post) post.C.render(); else R.render(scene, cam); };
   API.info = () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, pieces: pieces.size, busy: tweens.length });
-  API.debug = () => ({ scene, cam, orbit, pieces, M });
+  API.debug = () => ({ gap, scene, cam, orbit, pieces, M });
 })();

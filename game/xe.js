@@ -84,8 +84,16 @@
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; ix.push(a, a + M, b, b, a + M, b + M); } g.setIndex(ix); const e = new THREE.Mesh(g, mat); e.frustumCulled = false; return e;
   }
   const leather = new THREE.MeshStandardMaterial({ color: 0x3a2012, roughness: .7, side: THREE.DoubleSide }), A = new V3(), B = new V3(), C = new V3();
+  // Càng cũ là một thanh nằm dưới bụng ngựa: bỏ khỏi xe đang dùng, thay bằng hai càng ôm hai bên thân và đai ngực
+  const noPole = new Map(); function trim(m, min) {
+    if (!noPole.has(m.geometry)) { const g = m.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, id = i => ix ? ix.getX(i) : i, si = g.attributes.skinIndex, bones = m.isSkinnedMesh ? m.skeleton.bones.map(b => b.name) : [], keep = [], a = new V3(); for (let i = 0; i < N; i += 3) { let z = 0, w = false; for (let j = 0; j < 3; j++) { const v = id(i + j); m.getVertexPosition(v, a); a.applyMatrix4(m.matrixWorld).applyMatrix4(min); z += a.z / 3; if (si && /^w[FB]$/.test(bones[si.getX(v)])) w = true; } if (w || z < .03) keep.push(id(i), id(i + 1), id(i + 2)); } const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox; noPole.set(g, n); }
+    m.geometry = noPole.get(m.geometry);
+  }
+  const shaftG = new THREE.CylinderGeometry(.026, .036, 1, 8).rotateX(Math.PI / 2), D = new V3();
   function setup(o, lite) {
     const [cart, horse, man] = o.actors, find = (a, n) => a.obj.getObjectByName(n); cart.acts = {}; const c = o.cart = { cart, horse, man, c0: cart.g.position.clone(), h0: horse.g.position.clone(), m0: man.g.position.clone(), wF: find(cart, 'wF'), wB: find(cart, 'wB'), hand: find(man, 'handL'), head: find(horse, 'head'), last: null, sp: 0, run: 0, pitch: 0, vp: 0, roll: 0, vr: 0, up: 0, vu: 0, yaw: 0, hy: 0, cy: 0, slack: 1, loose: false };
+    cart.g.updateWorldMatrix(true, true); { const inv = cart.g.matrixWorld.clone().invert(), l = []; cart.obj.traverse(e => { if (e.isMesh) l.push(e); }); l.forEach(e => trim(e, inv)); }
+    c.neck = find(horse, 'neck'); c.shafts = [-1, 1].map(() => { const e = new THREE.Mesh(shaftG, woodM); e.castShadow = !lite; e.frustumCulled = false; o.body.add(e); return e; }); c.strap = rope(leather); o.body.add(c.strap);
     c.reins = [-1, 1].map(s => { const e = rope(leather); e.castShadow = !lite; o.body.add(e); return e; });
   }
   function drive(o, d, big, wade) {
@@ -101,6 +109,9 @@
     const base = wade(p.z), gy = z => (wade(p.z + z * big * fz) - base) / big, yF = gy(c.c0.z - .32), yB = gy(c.c0.z - .98), f = jump ? 1 : 1 - Math.exp(-d * 16); c.hy += (gy(c.h0.z) - c.hy) * f; c.cy += ((yF + yB) / 2 - c.cy) * f; c.tilt = (c.tilt || 0) + (clamp(Math.atan2(yB - yF, .66), -.5, .5) - (c.tilt || 0)) * f;
     const th = c.pitch + c.tilt, g = c.cart.g, m = c.man.g; g.rotation.set(th, 0, c.roll); g.position.set(c.c0.x, c.c0.y + c.cy + c.up - .65 * Math.sin(th), c.c0.z); c.horse.g.position.y = c.h0.y + c.hy;
     m.position.set(c.m0.x - .3 * Math.sin(c.roll), c.m0.y + c.cy + c.up * .8, c.m0.z + .3 * Math.sin(th)); m.rotation.set(-c.pitch * .8 + .1 * n, 0, -c.roll * .7);
+    // càng nối đầu xe với ngực ngựa, ngựa chồm lên thì càng nâng theo
+    if (o.body.visible) { c.neck.getWorldPosition(D); o.body.worldToLocal(D); D.y -= .3; D.z -= .06; c.shafts.forEach((e, i) => { const sg = i ? 1 : -1; A.set(sg * .27, g.position.y + .4, -.5); B.set(sg * .31, D.y, D.z); e.position.lerpVectors(A, B, .5); e.scale.set(1, 1, A.distanceTo(B) + .1); C.subVectors(B, A).normalize(); e.quaternion.setFromUnitVectors(h.set(0, 0, 1), C); });
+      const ps = c.strap.geometry.attributes.position, nn = c.strap.geometry.attributes.normal; for (let k = 0; k <= N; k++) { const a = Math.PI * k / N, x = -Math.cos(a) * .31, z = D.z + Math.sin(a) * .24; for (let j = 0; j < M; j++) { const q = j / M * 2 * Math.PI, r0 = Math.cos(q), y = Math.sin(q); ps.setXYZ(k * M + j, x - Math.cos(a) * r0 * .012, D.y + y * .035, z + Math.sin(a) * r0 * .012); nn.setXYZ(k * M + j, -Math.cos(a) * r0, y, Math.sin(a) * r0); } } ps.needsUpdate = nn.needsUpdate = true; }
     // dây cương: chùng khi đứng, căng khi chạy
     c.slack += ((s > 1 ? .12 : .8) - c.slack) * Math.min(1, d * 5); const W = o.body; if (!W.visible) return; c.hand.getWorldPosition(A); W.worldToLocal(A);
     c.reins.forEach((e, i) => {
@@ -108,6 +119,6 @@
       for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .013, C.y + y * .013, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true;
     });
   }
-  function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; c.reins.forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
+  function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; [...c.reins, ...c.shafts, c.strap].forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
   window.XE = { slice, warm, smash, step, clear, setup, drive, release, count: () => wrecks.length };
 })();
