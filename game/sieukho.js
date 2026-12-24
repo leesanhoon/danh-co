@@ -1,4 +1,4 @@
-/* Mức "Siêu khó": nối ván cờ với bộ máy mạnh (Stockfish, KuihuaFish, PikaJieQi) qua UCI. Chạy ở trình duyệt; phần đổi nước đi chạy được cả ở node */
+/* Mức "Siêu khó": nối ván cờ với bộ máy mạnh (Stockfish, KuihuaFish, AB-JChess) qua UCI. Chạy ở trình duyệt; phần đổi nước đi chạy được cả ở node */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./up.js')); else root.SK = make(root.CU); })(typeof self !== 'undefined' ? self : this, function (CU) {
   'use strict';
   const MS = { vua: 2000, tuong: 2500, up: 4000 };
@@ -16,7 +16,7 @@
   // moves: các nước đã đi (cờ úp: chỉ phần máy được thấy)
   const position = (co, moves) => { if (co === 'up') { const p = new CU.Pos(); for (const m of moves) p.make(m); return 'position fen ' + fenUp(p, p.side); } return 'position startpos' + (moves.length ? ' moves ' + moves.map(m => uci(m, co === 'vua')).join(' ') : ''); };
   // Mở bộ máy. onProgress(0..1) khi đang tải. Trả về { think(moves) -> Promise<nước đi>, stop() }
-  function open(co, ver, onProgress) {
+  function mo(co, ver, onProgress) {
     const vua = co === 'vua', q = ver ? '?v=' + ver : ''; let W, hear = null, fail = null, dead = null, tail = Promise.resolve();
     const die = e => { dead = e instanceof Error ? e : new Error(String(e)); if (fail) fail(dead); };
     const ask = (cmds, re, ms) => new Promise((ok, no) => { if (dead) return no(dead); const t = setTimeout(() => { die('bộ máy không trả lời'); }, ms); fail = e => { clearTimeout(t); no(e); }; hear = l => { if (re.test(l)) { clearTimeout(t); hear = fail = null; ok(l); } }; for (const c of cmds) W.postMessage(c); });
@@ -28,7 +28,21 @@
     })().catch(e => { die(e); throw dead; }); boot.catch(() => { });
     return {
       ready: boot, get dead() { return dead; }, stop() { die('đã đóng'); W && W.terminate(); },
-      think(moves, still) { const run = tail.then(async () => { await boot; if (still && !still()) return null; const l = await ask([position(co, moves), 'go movetime ' + MS[co]], /^bestmove/, MS[co] + 25000); return parse(l.split(' ')[1], vua); }); tail = run.catch(() => { }); return run; }
+      think(moves, still) { const run = tail.then(async () => { await boot; if (still && !still()) return null; if (moves.length < 2) await ask(['ucinewgame', 'isready'], /^readyok/, 30000); const l = await ask([position(co, moves), 'go movetime ' + MS[co]], /^bestmove/, MS[co] + 12000); return parse(l.split(' ')[1], vua); }); tail = run.catch(() => { }); return run; }
+    };
+  }
+  // Bộ máy treo hoặc hỏng giữa ván: đóng, mở lại rồi hỏi lại đúng nước đó một lần
+  function open(co, ver, onProgress) {
+    let e = mo(co, ver, onProgress), closed = false;
+    return {
+      ready: e.ready, get dead() { return e.dead; }, stop() { closed = true; e.stop(); },
+      async think(moves, still) {
+        const c = e; await c.ready;
+        try { return await c.think(moves, still); } catch (err) {
+          if (closed) throw err; if (e === c) { console.warn('mở lại bộ máy', err); c.stop(); e = mo(co, ver, onProgress); }
+          return e.think(moves, still);
+        }
+      }
     };
   }
   return { MS, uci, parse, fenUp, position, open };
