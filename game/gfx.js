@@ -183,7 +183,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
     const disc = new THREE.Group(), cyl = new THREE.Mesh(M.discGeo, M.discMat), top = new THREE.Mesh(M.discTop, new THREE.MeshStandardMaterial({ map: glyph(side, sign, true), roughness: .6, transparent: true }));
     cyl.position.y = .2; cyl.castShadow = true; top.position.y = .405; top.rotation.x = -PI / 2; disc.add(cyl, top); root.add(disc);
-    const o = { p, side, t, still: hid, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; act(o, 'idle'); if (hid) actors[0].mixer.update(.01); scene.add(root); dress(o); return o;
+    const o = { p, side, t, still: hid, root, body, actors, lab, disc, alpha: 1 }; body.rotation.y = side > 0 ? PI : 0; if (!VUA && t === 5) XE.setup(o, opt.lite); act(o, 'idle'); if (hid) actors[0].mixer.update(.01); scene.add(root); dress(o); return o;
   }
   // Quân úp: lính đất nung đứng im, đi nước đầu thì vỡ vỏ lộ quân thật
   const clayM = {}; function clay(a, side) { a.obj.traverse(o => { if (!o.isMesh) return; const k = side + o.material.uuid; if (!clayM[k]) { const m = clayM[k] = o.material.clone(); m.map = m.emissiveMap = m.metalnessMap = null; m.metalness = 0; m.roughness = .95; m.color.set(side > 0 ? 0xa4492a : 0x3a4552); m.emissive.set(side > 0 ? 0x3a1208 : 0x0c1119); m.emissiveIntensity = .35; } o.material = clayM[k]; }); }
@@ -317,7 +317,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     ring = rg(.98, 1.18, 0xffd65a); lastA = rg(.5, .62, 0xfff0c0, .7); lastB = rg(1.0, 1.12, 0xfff0c0, .7); checkRing = rg(1.0, 1.3, 0xff3a24);
     const im = (geo, c, k) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .92, depthWrite: false }), k); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); return m; };
     const dg = new THREE.CircleGeometry(.34, 28), cg = new THREE.RingGeometry(1.0, 1.22, 40); dg.rotateX(-PI / 2); cg.rotateX(-PI / 2); dots = im(dg, 0x8ff08a, 32); caps = im(cg, 0xff5a3c, 20);
-    API.resize(); return API;
+    if (!VUA) XE.warm(M.xe, woodTex); API.resize(); return API;
   };
   API.resize = function () { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); if (post) { post.C.setSize(w, h, false); } cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); };
   // Khoảng cách để cả bàn cờ (kể cả quân đứng ở mép) nằm trong khung, chừa chỗ cho thanh trên/dưới
@@ -334,7 +334,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.labels = f => { labelsOn = f; pieces.forEach(dress); };
 
   // ---------- Bàn cờ ----------
-  API.set = function (b) { tweens.length = 0; show = null; API.speed = 1; slowT = 0; cine.all = false; cine.on = false; cine.w = 0; cine.move = null; cine.hide = new Set(); API.onCine && API.onCine(false); mood('choi'); if (foe && !dying.has(foe)) drop(foe); foe = null; dying.forEach(drop); dying.clear(); pieces.forEach(drop); pieces.clear(); for (let s = 0; s < NS; s++) if (b[s]) { const o = makePiece(b[s]); o.root.position.set(X(s), 0, Z(s)); pieces.set(s, o); } API.mark({}); };
+  API.set = function (b) { XE.clear(); camHold = false; camNext = null; tweens.length = 0; show = null; API.speed = 1; slowT = 0; cine.all = false; cine.on = false; cine.w = 0; cine.move = null; cine.hide = new Set(); API.onCine && API.onCine(false); mood('choi'); if (foe && !dying.has(foe)) drop(foe); foe = null; dying.forEach(drop); dying.clear(); pieces.forEach(drop); pieces.clear(); for (let s = 0; s < NS; s++) if (b[s]) { const o = makePiece(b[s]); o.root.position.set(X(s), 0, Z(s)); pieces.set(s, o); } API.mark({}); };
   API.mark = function ({ sel = -1, to = [], b, last, check = -1 }) {
     const at = (m, s) => { m.visible = s >= 0; if (s >= 0) { m.position.x = X(s); m.position.z = Z(s); m.position.y = flat ? .08 : .06; } }; at(ring, sel); at(checkRing, check); at(lastA, last ? last[0] : -1); at(lastB, last ? last[1] : -1);
     const Q = new THREE.Matrix4(); let i = 0, j = 0; for (const s of to) { Q.makeTranslation(X(s), flat ? .5 : .08, Z(s)); if (b && b[s]) caps.setMatrixAt(j++, Q); else dots.setMatrixAt(i++, Q); } dots.count = i; caps.count = j; dots.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
@@ -369,7 +369,10 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     backlight(P, best.c); cine.move = null; cine.pos.copy(best.c); cine.look.set(P.x, ly, P.z); cine.fov = fov; cine.hide = new Set(best.hide); cine.on = true; if (cut || cine.fresh) { cine.p.copy(cine.pos); cine.l.copy(cine.look); cine.f = fov; cine.fresh = false; } for (const q of pieces.values()) dress(q); if (o) o.lab.visible = false; if (v) { v.lab.visible = false; }
   }
   // Góc máy tự do cho đòn kết liễu: ang tính từ hướng đánh (0 = trước mặt người đánh, PI = sau lưng), drift = tốc độ lượn quanh
-  function angle(P, dx, dz, o, v, { ang = 1.4, d = 4, h = 1, ly = 1.2, fov = 36, cut = true, drift = 0, push = 0, side = 1 } = {}) {
+  // Đang xem xe vỡ thì hoãn góc máy kế tiếp, hết cảnh mới cắt
+  let camHold = false, camNext = null;
+  function angle(...a) { if (camHold) camNext = a; else angle0(...a); }
+  function angle0(P, dx, dz, o, v, { ang = 1.4, d = 4, h = 1, ly = 1.2, fov = 36, cut = true, drift = 0, push = 0, side = 1 } = {}) {
     if (innerWidth < innerHeight) d *= 2.1; let best = null;
     for (const s of [side, -side]) { const a = Math.atan2(dx, dz) + ang * s, c = new V3(P.x + Math.sin(a) * d, h, P.z + Math.cos(a) * d), hide = blockers(c, P, o, v), out = Math.max(Math.abs(c.x) - ENV.HX, Math.abs(c.z) - ENV.HZ, 0), sc = hide.length + (out > 0 ? 4 + out : 0); if (!best || sc < best.sc) best = { c, hide, a, s, sc, out }; }
     if (best.out > 0) { h = Math.max(h, 2.1); best.c.y = h; }
@@ -382,7 +385,22 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   const hitStop = (t = .16, k = .12) => { slowT = t; slowK = k; };
   const dying = new Set(); let foe = null; // foe: quân đang bị đánh, đã rời bàn cờ nhưng vẫn phải cử động
   const home = o => face(o, 0, -o.side, .22);
+  // Xe bị ăn: xe gãy rời từng bộ phận, người đánh xe văng ra, ngựa chồm lên rồi ngã
+  let hunter = null; const woodTex = n => 'tex/dark_wood_' + n + '.webp' + (opt.v ? '?v=' + opt.v : '');
+  async function wreck(v, dx, dz, fling) {
+    dying.add(v); if (foe === v) foe = null; v.lab.visible = false; const p = v.root.position; if (hunter) { const h = hunter.root.position, l = Math.hypot(p.x - h.x, p.z - h.z); if (l > .3) { dx = (p.x - h.x) / l; dz = (p.z - h.z) / l; } }
+    const { cart, horse, man } = XE.release(v), pw = clamp(.8 + .35 * (+fling || 0), .8, 1.3); let base, hits = 0; cart.obj.traverse(e => { if (e.isMesh) base = e.material; }); const C = cart.g.getWorldPosition(new V3());
+    XE.smash(cart, M.xe, base, scene, { dx, dz, power: pw, lite: opt.lite, tex: woodTex, ground: z => Math.abs(z) < .95 ? -.82 : 0, onHit(q, k, wheel) { if (q.y < -.3) splash(q.x, q.z); else puff(q.x, q.y, q.z, { vx: rr(1), vy: .3, vz: rr(1), drag: 2, d: .7, a: .3, k0: .15, k1: .8, c: 0xc3a781 }); if (hits++ < 7) snd('dat', { gain: .5 }); } });
+    snd('huc'); snd('nga'); snd('ngua', { rate: .85 }); wait(.12).then(() => snd('dau')); chips(C.x, .6, C.z, 14, .8, dx, dz); ringDust(C.x, C.z, 14, 1); orbit.shake = Math.max(orbit.shake, .4);
+    if (hunter && cine.on) { camHold = false; angle(new V3(C.x * .7 + p.x * .3 + dx * .9, 0, C.z * .7 + p.z * .3 + dz * .9), dx, dz, hunter, v, { ang: 1.25, d: 6.6, h: 1.5, ly: .8, fov: 46, drift: .12 }); camHold = true; camNext = null; hitStop(.8, .4); wait(1.9).then(() => { camHold = false; const n = camNext; camNext = null; if (n && cine.on) angle(...n); }); }
+    const a = v.body.rotation.y, lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), m = man.g.position, m0 = m.clone(), h = horse.g.position, h0 = h.clone();
+    man.lock = null; play(man, 'die', true, .08, 1.5); play(horse, 'attack', true, .08, 1.5); tween(.62, u => { m.set(m0.x + (lx * 1.3 + .9) * pw * u, m0.y * (1 - u) + 1.25 * Math.sin(PI * u), m0.z + lz * 1.3 * pw * u); man.g.rotation.x = -.7 * Math.sin(PI * u); }).then(() => { const w = man.g.getWorldPosition(new V3()); dust(w.x, w.z, 5, .9); snd('giap', { max: .6 }); });
+    await wait(.42); play(horse, 'die', true, .18, 1.25); { // ngựa lảo đảo lùi theo hướng bị đánh rồi mới ngã, nằm hẳn trên nền chứ không đè lên quân tấn công
+      const w = new V3(), y0 = h.y; tween(.75, u => { const e = ease(u); h.x = h0.x + (lx * 1.25 - .55) * e; h.z = h0.z + lz * 1.25 * e; horse.g.getWorldPosition(w); h.y = y0 + ((wadeY(w.z) - p.y) / BIG - y0) * e; }); } await wait(.75); dust(p.x, p.z, 8, 1.1); orbit.shake = Math.max(orbit.shake, .12); await wait(1.5);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+  }
   async function fall(v, dx, dz, fling, lean = 0, up = 1.5 * fling) {
+    if (v.cart) return wreck(v, dx, dz, fling);
     dying.add(v); if (foe === v) foe = null; act(v, 'die', true, .1, lean ? 1.7 : 1); v.lab.visible = false; const p = v.root.position, x = p.x, z = p.z, noDie = v.t === 6 || v.t === 5; snd('nga'); if (v.t !== 3 && v.t !== 4) snd('dau'); else snd(v.t === 3 ? 'voi' : 'ngua', { rate: .8 });
     await tween(fling ? .5 + up * .1 : .55, u => { if (fling) { const k = +fling; p.x = x + dx * 1.5 * u * k; p.z = z + dz * 1.5 * u * k; p.y = up * Math.sin(PI * u); if (lean) v.body.rotation.x = -lean * Math.sin(PI * Math.min(1, u * 1.05)); } if (noDie) v.body.rotation.z = 1.2 * ease(u); });
     dust(p.x, p.z, 9, 1.1); chips(p.x, .1, p.z, 6, .5); orbit.shake = Math.max(orbit.shake, .12);
@@ -514,7 +532,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.move = async function (from, to, fight, x, more) { if (more && more.flip) await API.flip(from, more.flip, fight !== 'day'); if (more && more.ep) await retreat(more.cap, to); await moveOne(from, to, fight); if (more && more.rook) await vault(...more.rook); if (more && more.promo) await API.promote(to, more.promo); };
   const moveOne = async function (from, to, fight) { const war = !flat && pieces.has(to) && fight && fight !== 'nhanh'; if (war) mood('danh'); try { await perform(from, to, fight); } finally { API.speed = 1; if (war) mood('choi'); } };
   async function perform(from, to, fight) {
-    const o = pieces.get(from), v = pieces.get(to), x = X(to), z = Z(to), p = o.root.position; pieces.delete(from); pieces.set(to, o); foe = v || null;
+    const o = pieces.get(from), v = pieces.get(to), x = X(to), z = Z(to), p = o.root.position; pieces.delete(from); pieces.set(to, o); foe = v || null; hunter = o;
     const dx0 = x - p.x, dz0 = z - p.z, L = Math.hypot(dx0, dz0), dx = dx0 / L, dz = dz0 / L;
     if (flat || !fight && v || fight === 'nhanh') { // trượt gọn, không diễn
       const x0 = p.x, z0 = p.z; if (!flat) o.body.rotation.y = Math.atan2(dx, dz);
@@ -610,6 +628,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     odd ^= 1; const half = opt.lite && !cine.on && !tweens.length; let pi = 0; if (!flat) for (const o of pieces.values()) { o.lag = (o.lag || 0) + d; if (half && (pi++ & 1) !== odd) continue; if (!o.still) for (const a of o.actors) a.mixer.update(o.lag); o.lag = 0; }
     if (halfShadow) R.shadowMap.needsUpdate = !!odd;
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
+    if (!flat && !VUA) { for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) if (o.cart) XE.drive(o, d, BIG, wadeY); XE.step(d); }
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }
     checkRing.material.opacity = .55 + .4 * Math.sin(time * 7); ring.scale.setScalar(1 + .04 * Math.sin(time * 5));

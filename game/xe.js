@@ -1,0 +1,113 @@
+/* Chiến xa: bánh lăn đúng quãng đường, thùng xe nhún theo đà, dây cương nối tay người đánh xe với ngựa,
+   và khi bị ăn thì gãy thành đúng các bộ phận của nó (bánh, thành, sàn, càng), rơi và lăn theo vật lý.
+   Xe luôn là xe, không biến thành thứ khác. */
+(function () {
+  'use strict';
+  const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+  // ---------- Cắt mẫu xe thành bộ phận, vết cắt răng cưa như gỗ gãy ----------
+  let cut = null; function slice(src) {
+    if (cut) return cut; const bag = {}, a = new V3(), n = new V3(), nm = new THREE.Matrix3(); src.scene.updateMatrixWorld(true);
+    src.scene.traverse(o => {
+      if (!o.isMesh) return; const g = o.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, si = g.attributes.skinIndex, id = i => ix ? ix.getX(i) : i, bones = o.isSkinnedMesh ? o.skeleton.bones.map(b => b.name) : []; nm.getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < N; i += 3) {
+        const P = [], T = [], U = []; for (let j = 0; j < 3; j++) { const v = id(i + j); o.getVertexPosition(v, a); a.applyMatrix4(o.matrixWorld); P.push(a.x, a.y - src.min, a.z); n.fromBufferAttribute(g.attributes.normal, v).applyMatrix3(nm).normalize(); T.push(n.x, n.y, n.z); U.push(g.attributes.uv.getX(v), g.attributes.uv.getY(v)); }
+        const x = (P[0] + P[3] + P[6]) / 3, y = (P[1] + P[4] + P[7]) / 3, z = (P[2] + P[5] + P[8]) / 3, b = si ? [0, 1, 2].map(j => bones[si.getX(id(i + j))]).find(k => k === 'wF' || k === 'wB') : 0, r = .035 * Math.sin(y * 55 + x * 31) + .02 * Math.sin(x * 90);
+        const k = b ? b + (x > 0 ? 'L' : 'R') : z > .02 ? (z + r > .5 ? 'cang1' : 'cang0') : z > -.13 ? 'truoc' : z < -.88 ? 'sau' : y > .24 && Math.abs(x) > .13 ? (x > 0 ? 'thanhL' : 'thanhR') + (z + r > -.5 ? 0 : 1) : 'san' + (x + .03 * Math.sin(z * 60) > 0 ? 0 : 1);
+        const B = bag[k] || (bag[k] = { p: [], n: [], u: [] }); B.p.push(...P); B.n.push(...T); B.u.push(...U);
+      }
+    });
+    cut = []; for (const k in bag) {
+      // bỏ mảnh rời quá nhỏ do đường cắt để lại
+      const B = bag[k], n = B.p.length / 9, id = new Map(), up = [], find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, own = [];
+      for (let t = 0; t < n; t++) { let f = -1; for (let j = 0; j < 3; j++) { const q = t * 9 + j * 3, key = B.p.slice(q, q + 3).map(v => Math.round(v * 400)).join(); let i = id.get(key); if (i === undefined) { i = up.length; up.push(i); id.set(key, i); } if (f < 0) f = find(i); else up[find(i)] = f; } own.push(f); }
+      const cnt = {}; own.forEach((f, t) => { const g = own[t] = find(f); cnt[g] = (cnt[g] || 0) + 1; }); const top = Math.max(...Object.values(cnt)), p = [], nn = [], u = [];
+      own.forEach((g, t) => { if (cnt[g] < top * .12) return; p.push(...B.p.slice(t * 9, t * 9 + 9)); nn.push(...B.n.slice(t * 9, t * 9 + 9)); u.push(...B.u.slice(t * 6, t * 6 + 6)); });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.computeBoundingBox();
+      const c = g.boundingBox.getCenter(new V3()), s = g.boundingBox.getSize(new V3()); g.translate(-c.x, -c.y, -c.z); cut.push({ k, g, c, s, wheel: k[0] === 'w' });
+    }
+    return cut;
+  }
+
+  // ---------- Vật rắn: rơi, nảy, lăn trên nền ----------
+  const r = new V3(), v = new V3(), t = new V3(), J = new V3(), h = new V3(), qi = new Q4(), dq = new Q4();
+  class Body {
+    constructor(mesh, size, wheel, m) {
+      this.mesh = mesh; this.m = m; this.v = new V3(); this.w = new V3(); this.p = mesh.position; this.q = mesh.quaternion; this.pts = []; this.hit = 0; this.wheel = wheel;
+      const { x, y, z } = size; if (wheel) { const R = (y + z) / 4; for (let i = 0; i < 16; i++) for (const s of [-.5, .5]) this.pts.push(new V3(s * x, Math.cos(i * Math.PI / 8) * R, Math.sin(i * Math.PI / 8) * R)); const a = m * R * R * .75, b = m * (R * R * .4 + x * x / 12); this.I = new V3(1 / a, 1 / b, 1 / b); }
+      else { for (let i = 0; i < 8; i++) this.pts.push(new V3((i & 1 ? .5 : -.5) * x, (i & 2 ? .5 : -.5) * y, (i & 4 ? .5 : -.5) * z)); const f = (a, b) => 12 / (m * (a * a + b * b + .01)); this.I = new V3(f(y, z), f(x, z), f(x, y)); }
+    }
+    inv(a) { return a.applyQuaternion(qi.copy(this.q).invert()).multiply(this.I).applyQuaternion(this.q); }
+    push(j, at) { this.v.addScaledVector(j, 1 / this.m); this.w.add(this.inv(h.crossVectors(at, j))); }
+    k(at, n) { const c = this.inv(h.crossVectors(at, n)); return 1 / this.m + c.cross(at).dot(n); }
+    step(d, ground) {
+      this.v.y -= 13 * d; this.p.addScaledVector(this.v, d); const w = this.w.length(); if (w > 24) this.w.multiplyScalar(24 / w); if (w > 1e-4) this.q.premultiply(dq.setFromAxisAngle(t.copy(this.w).normalize(), Math.min(w, 24) * d)).normalize();
+      let deep = 0, touch = false; for (const l of this.pts) {
+        r.copy(l).applyQuaternion(this.q); const g = ground(this.p.z + r.z), pen = g - this.p.y - r.y; if (pen <= 0 || pen > .35) continue; touch = true; deep = Math.max(deep, pen);
+        v.crossVectors(this.w, r).add(this.v); if (v.y >= 0) continue; const vn = -v.y; if (vn > this.hit) this.hit = vn;
+        t.set(0, 1, 0); const jn = (1 + (vn > 1 ? .28 : 0)) * vn / this.k(r, t); this.push(J.set(0, jn, 0), r);
+        v.crossVectors(this.w, r).add(this.v); v.y = 0; const s = v.length(); if (s < 1e-4) continue; t.copy(v).multiplyScalar(1 / s); const jt = Math.min(.55 * jn, s / this.k(r, t)); this.push(J.copy(t).multiplyScalar(-jt), r);
+      }
+      if (deep) this.p.y += deep * .5; const z = touch ? (this.wheel ? .35 : 2.2) : .05; this.v.x *= 1 - z * d * .5; this.v.z *= 1 - z * d * .5; this.w.multiplyScalar(1 - z * d); return touch;
+    }
+  }
+
+  let wrecks = [], woodM, woodG; const rr = k => (Math.random() - .5) * k;
+  function warm(src, tex) { slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.3, 1.1, .9); woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
+  // Vỡ xe: các bộ phận bật ra theo hướng bị đánh, kèm ván gỗ gãy
+  function smash(cart, src, base, scene, { dx, dz, power = 1, lite, tex, ground, onHit }) {
+    cart.g.updateWorldMatrix(true, false); const P = new V3(), Q = new Q4(), S = new V3(); cart.g.matrixWorld.decompose(P, Q, S); const grp = new THREE.Group(), list = [], m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.side = THREE.DoubleSide;
+    warm(src, tex);
+    const wm = woodM.clone(), kick = (b, o) => { b.v.set(dx * (1.6 + Math.random() * 1.6) + o.x * 2.6, 1.6 + Math.random() * 2.2, dz * (1.6 + Math.random() * 1.6) + o.z * 2.6).multiplyScalar(power); b.w.set(rr(9), rr(9), rr(9)); };
+    const add = (mesh, size, wheel, mass) => { mesh.castShadow = !lite; mesh.receiveShadow = !lite; mesh.frustumCulled = false; grp.add(mesh); const b = new Body(mesh, size, wheel, mass); kick(b, mesh.position.clone().sub(P)); list.push(b); return b; };
+    for (const c of slice(src)) { const e = new THREE.Mesh(c.g, m); e.position.copy(c.c).multiply(S).applyQuaternion(Q).add(P); e.quaternion.copy(Q); e.scale.copy(S); const b = add(e, c.s.clone().multiply(S), c.wheel, c.wheel ? 1 : 1.5);
+      // bánh xe văng thẳng đứng rồi tự lăn đi
+      if (c.wheel) { const f = new V3(0, 0, 1).applyQuaternion(Q), side = new V3(Math.sign(c.c.x), 0, 0).applyQuaternion(Q), s = (f.x * dx + f.z * dz >= 0 ? 1 : -1) * (2.4 + Math.random() * 2.2) * power; b.v.copy(f).multiplyScalar(s).addScaledVector(side, .5 + Math.random() * .7); b.v.y = 1 + Math.random() * 1.6; b.w.set(1, 0, 0).applyQuaternion(Q).multiplyScalar(s / (c.s.y * S.y / 2)); b.w.addScaledVector(f, rr(1.2)); } }
+    for (let i = 0; i < (lite ? 6 : 18); i++) { const e = new THREE.Mesh(woodG, wm), s = new V3(.25 + Math.random() * .5, .03 + Math.random() * .02, .05 + Math.random() * .08); e.scale.copy(s); e.position.set(P.x + rr(1), P.y + .4 + Math.random() * .7, P.z + rr(1)); e.quaternion.setFromEuler(new THREE.Euler(rr(6), rr(6), rr(6))); const b = add(e, s, false, .3); b.v.multiplyScalar(1.25); }
+    scene.add(grp); wrecks.push({ grp, list, mats: [m, wm], t: 0, acc: 0, ground, onHit, scene });
+  }
+  function step(d) {
+    for (const w of wrecks) {
+      w.t += d; w.acc = Math.min(w.acc + d, .1); while (w.acc >= 1 / 150) { w.acc -= 1 / 150; for (const b of w.list) b.step(1 / 150, w.ground); }
+      for (const b of w.list) { if (b.hit > 1.6) w.onHit(b.p, b.hit, b.wheel); b.hit = 0; }
+      const k = clamp((3.6 - w.t) / .7, 0, 1); if (k < 1) for (const m of w.mats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = k; }
+      if (w.t > 2.9) for (const b of w.list) b.mesh.castShadow = false; if (w.t > 3.6) kill(w);
+    }
+    wrecks = wrecks.filter(w => !w.dead);
+  }
+  const kill = w => { w.dead = true; w.scene.remove(w.grp); w.mats.forEach(m => m.dispose()); };
+  const clear = () => { wrecks.forEach(kill); wrecks = []; };
+
+  // ---------- Xe đang dùng: bánh, nhún, dây cương ----------
+  const N = 12, M = 5; function rope(mat) { // ống mảnh, tính lại hình mỗi khung
+    const g = new THREE.BufferGeometry(), ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * M * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((N + 1) * M * 3), 3));
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; ix.push(a, a + M, b, b, a + M, b + M); } g.setIndex(ix); const e = new THREE.Mesh(g, mat); e.frustumCulled = false; return e;
+  }
+  const leather = new THREE.MeshStandardMaterial({ color: 0x3a2012, roughness: .7, side: THREE.DoubleSide }), A = new V3(), B = new V3(), C = new V3();
+  function setup(o, lite) {
+    const [cart, horse, man] = o.actors, find = (a, n) => a.obj.getObjectByName(n); cart.acts = {}; const c = o.cart = { cart, horse, man, c0: cart.g.position.clone(), h0: horse.g.position.clone(), m0: man.g.position.clone(), wF: find(cart, 'wF'), wB: find(cart, 'wB'), hand: find(man, 'handL'), head: find(horse, 'head'), last: null, sp: 0, run: 0, pitch: 0, vp: 0, roll: 0, vr: 0, up: 0, vu: 0, yaw: 0, hy: 0, cy: 0, slack: 1, loose: false };
+    c.reins = [-1, 1].map(s => { const e = rope(leather); e.castShadow = !lite; o.body.add(e); return e; });
+  }
+  function drive(o, d, big, wade) {
+    const c = o.cart; if (!c || c.loose || d <= 0) return; const p = o.root.position, yaw = o.body.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw); if (!c.last) { c.last = p.clone(); c.yaw = yaw; }
+    let go = (p.x - c.last.x) * fx + (p.z - c.last.z) * fz; const jump = Math.abs(go) > 3; if (jump) go = 0; let dy = yaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw = yaw; c.last.copy(p);
+    const sp = go / d, acc = clamp((sp - c.sp) / d, -60, 60); c.sp += (sp - c.sp) * Math.min(1, d * 14); c.run += go; const s = Math.abs(c.sp);
+    c.wF.rotation.x += go / (.15 * 1.32 * big); c.wB.rotation.x += go / (.21 * 1.32 * big);
+    // lò xo: tăng tốc thì chúi sau, phanh hoặc húc thì chúi trước, vào cua thì nghiêng, mặt đá làm nảy
+    const n = Math.min(1, s / 8), bump = Math.sin(c.run * 5.1) * Math.sin(c.run * 2.3 + 1), side = Math.sin(c.run * 3.7 + 2) * Math.sin(c.run * 1.9), K = Math.ceil(d / .008), e = d / K;
+    for (let i = 0; i < K; i++) { c.vp += ((-acc * .006 + bump * .05 * n - c.pitch) * 190 - c.vp * 11) * e; c.pitch += c.vp * e; c.vr += ((clamp(dy / d, -8, 8) * .022 + side * .055 * n - c.roll) * 170 - c.vr * 10) * e; c.roll += c.vr * e; c.vu += ((Math.max(0, bump) * .05 * n - c.up) * 260 - c.vu * 13) * e; c.up += c.vu * e; }
+    c.pitch = clamp(c.pitch, -.2, .2); c.roll = clamp(c.roll, -.16, .16); c.up = clamp(c.up, -.02, .12);
+    // lên xuống bờ sông: ngựa và xe đứng trên nền ở đúng chỗ của mình
+    const base = wade(p.z), gy = z => (wade(p.z + z * big * fz) - base) / big, yF = gy(c.c0.z - .32), yB = gy(c.c0.z - .98), f = jump ? 1 : 1 - Math.exp(-d * 16); c.hy += (gy(c.h0.z) - c.hy) * f; c.cy += ((yF + yB) / 2 - c.cy) * f; c.tilt = (c.tilt || 0) + (clamp(Math.atan2(yB - yF, .66), -.5, .5) - (c.tilt || 0)) * f;
+    const th = c.pitch + c.tilt, g = c.cart.g, m = c.man.g; g.rotation.set(th, 0, c.roll); g.position.set(c.c0.x, c.c0.y + c.cy + c.up - .65 * Math.sin(th), c.c0.z); c.horse.g.position.y = c.h0.y + c.hy;
+    m.position.set(c.m0.x - .3 * Math.sin(c.roll), c.m0.y + c.cy + c.up * .8, c.m0.z + .3 * Math.sin(th)); m.rotation.set(-c.pitch * .8 + .1 * n, 0, -c.roll * .7);
+    // dây cương: chùng khi đứng, căng khi chạy
+    c.slack += ((s > 1 ? .12 : .8) - c.slack) * Math.min(1, d * 5); const W = o.body; if (!W.visible) return; c.hand.getWorldPosition(A); W.worldToLocal(A);
+    c.reins.forEach((e, i) => {
+      const sg = i ? 1 : -1; B.set(sg * .1, .22, .07); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .3 + .02 * n * Math.sin(c.run * 6 + i);
+      for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .013, C.y + y * .013, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true;
+    });
+  }
+  function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; c.reins.forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
+  window.XE = { slice, warm, smash, step, clear, setup, drive, release, count: () => wrecks.length };
+})();
