@@ -7,7 +7,7 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts/fonts.css?v=__V__"><link rel="stylesheet" href="fonts/hanzi.css?v=__V__"><link rel="stylesheet" href="fonts/covua.css?v=__V__"><link rel="stylesheet" href="style.css?v=__V__"></head>
 <body data-v="__V__"><script>window.CO=new URLSearchParams(location.search).get("co");if(CO!=="vua"&&CO!=="up")CO="tuong";document.body.classList.add(CO)</script>
 <canvas id="gl" aria-label="Bàn cờ tướng 3D"></canvas>
-<header id="top" hidden><div class="who" id="foe"><b></b><span class="lost"></span></div><p id="turn" role="status"></p><div class="who me" id="me"><b></b><span class="lost"></span></div></header>
+<header id="top" hidden><div class="who" id="foe"><b></b><span class="lost"></span></div><p id="turn" role="status"><span></span></p><div class="who me" id="me"><b></b><span class="lost"></span></div></header>
 <nav id="bar" hidden aria-label="Điều khiển ván cờ">
   <button id="bUndo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg><span>Đi lại</span></button>
   <button id="bFlat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><span>Bàn phẳng</span></button>
@@ -17,6 +17,8 @@
 </nav>
 <div id="veil"></div><div id="cap" role="status"><b></b><span></span></div><p id="skip">Chạm để bỏ qua</p>
 <p id="toast" role="status" aria-live="polite"></p>
+
+<div id="cho" role="status"><div><i class="quay"></i><b id="choT">Đang mở bàn cờ</b><span id="choS">Chờ một chút nhé</span></div></div>
 
 <main id="title" class="screen">
   <div class="card">
@@ -52,5 +54,5 @@
 <section id="end" class="screen low" hidden><div class="card"><h2 id="endT"></h2><p id="endW"></p><button class="go" id="again">Đánh ván nữa</button><button class="link" id="endHome">Về màn hình chính</button></div></section>
 <section id="promo" class="screen" hidden><div class="card"><h2>Phong tốt thành</h2><div class="pick"><button data-p="2"><b class="cvf">♛</b><span>Hậu</span></button><button data-p="5"><b class="cvf">♜</b><span>Xe</span></button><button data-p="3"><b class="cvf">♝</b><span>Tượng</span></button><button data-p="4"><b class="cvf">♞</b><span>Mã</span></button></div><button class="link" id="promoX">Chọn nước khác</button></div></section>
 <div id="ask" hidden><p></p><button id="askY">Đồng ý</button><button id="askN">Không</button></div>
-<script src="vendor/three.js?v=__V__"></script><script src="xiangqi.js?v=__V__"></script><script src="chess.js?v=__V__"></script><script src="up.js?v=__V__"></script><script src="env.js?v=__V__"></script><script src="hall.js?v=__V__"></script><script src="gfx.js?v=__V__"></script><script src="audio.js?v=__V__"></script><script src="main.js?v=__V__"></script>
+<script src="vendor/three.js?v=__V__"></script><script src="xiangqi.js?v=__V__"></script><script src="chess.js?v=__V__"></script><script src="up.js?v=__V__"></script><script src="sieukho.js?v=__V__"></script><script src="env.js?v=__V__"></script><script src="hall.js?v=__V__"></script><script src="gfx.js?v=__V__"></script><script src="audio.js?v=__V__"></script><script src="main.js?v=__V__"></script>
 </body></html>

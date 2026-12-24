@@ -43,3 +43,8 @@ input{display:block;width:100%;margin-top:6px;background:#fffaf0;border:2px soli
 body:not(.vua) .cv,body.vua .ct{display:none!important}.cvf,body.vua .lost{font-family:CoVua,serif;font-weight:400}body.vua .lost{color:#15161d}body.vua .lost.r{color:#fffdf5;-webkit-text-stroke:1px #2a1c12}
 body:not(.up) .cu{display:none!important}.cu p{margin:10px 0 0}.pick.ba{grid-template-columns:repeat(3,1fr)}.ba button{flex-direction:column;gap:4px;padding:10px 4px;text-align:center}
 #soft{margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:8px;font-size:14px}
+
+/* Màn hình chờ. Vòng quay chỉ dùng transform nên vẫn quay khi trình duyệt đang bận dựng hình */
+#cho{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:#1f140b;color:var(--paper);text-align:center}#cho>div{display:flex;flex-direction:column;align-items:center;gap:10px}#cho b{font-size:26px;font-weight:800}#cho span{font-size:17px}
+.quay{display:block;width:56px;height:56px;border-radius:50%;border:6px solid rgba(246,232,201,.25);border-top-color:#ffd978;animation:quay .9s linear infinite;will-change:transform}@keyframes quay{to{transform:rotate(1turn)}}
+#turn.nghi::before{content:"";display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-2px;border-radius:50%;border:3px solid rgba(246,232,201,.3);border-top-color:#ffd978;animation:quay .8s linear infinite;will-change:transform}

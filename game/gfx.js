@@ -341,10 +341,17 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   };
   const ray = new THREE.Raycaster(), P0 = new THREE.Plane(new V3(0, 1, 0), 0), hitP = new V3();
   API.pick = function (px, py) {
-    ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), cam); let best = -1, bd = 1e9;
+    ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), cam); let best = -1, bd = 1e9, sure = false; const near = [];
     // trúng thân quân (hình trụ gần đúng) trước, rồi tới giao điểm trên mặt đất
-    if (!flat) for (const [s, o] of pieces) { const w = o.t >= 3 && o.t <= 6 ? .85 : .5, box = new THREE.Box3(new V3(X(s) - w, 0, Z(s) - w), new V3(X(s) + w, TOP[o.t] + .9, Z(s) + w)), h = ray.ray.intersectBox(box, hitP); if (h) { const d = h.distanceTo(cam.position); if (d < bd) { bd = d; best = s; } } }
-    let g = -1; if (ray.ray.intersectPlane(P0, hitP)) { if (VUA) { const c = Math.round(hitP.x / G + 3.5), r = Math.round(hitP.z / G + 3.5); return { piece: best, ground: c >= 0 && c < 8 && r >= 0 && r < 8 ? r * 8 + c : -1 }; } const c = Math.round(hitP.x / G + 4), r = hitP.z < 0 ? Math.min(4, Math.round((hitP.z + GAP) / G + 4.5)) : Math.max(5, Math.round((hitP.z - GAP) / G + 4.5)); if (c >= 0 && c < 9 && r >= 0 && r < 10) g = r * 9 + c; } return { piece: best, ground: g };
+    if (!flat) for (const [s, o] of pieces) { const w = o.t >= 3 && o.t <= 6 ? .85 : .5, box = new THREE.Box3(new V3(X(s) - w, 0, Z(s) - w), new V3(X(s) + w, TOP[o.t] + .9, Z(s) + w)), h = ray.ray.intersectBox(box, hitP); if (h) { near.push([s, o]); const d = h.distanceTo(cam.position); if (d < bd) { bd = d; best = s; } } }
+    // Hộp bao rộng hơn quân thật nên hay trúng nhầm quân đứng sau. Xét đúng thứ mắt thấy: biển tên trước, rồi hình quân
+    if (!flat) {
+      let hit = -1, hd = 1e9; scene.updateMatrixWorld(); const see = (s, l) => { for (const x of l) if (x.distance < hd) { hd = x.distance; hit = s; } };
+      if (labelsOn) for (const [s, o] of pieces) if (o.lab.visible) see(s, ray.intersectObject(o.lab, false));
+      if (hit < 0) for (const [s, o] of near) { o.body.traverse(m => { if (m.isSkinnedMesh) m.boundingSphere = m.boundingBox = null; }); see(s, ray.intersectObject(o.body, true)); }
+      if (hit >= 0) { best = hit; sure = true; }
+    }
+    let g = -1; const out = () => ({ piece: !sure && pieces.has(g) ? g : best, ground: g, sure }); if (ray.ray.intersectPlane(P0, hitP)) { if (VUA) { const c = Math.round(hitP.x / G + 3.5), r = Math.round(hitP.z / G + 3.5); if (c >= 0 && c < 8 && r >= 0 && r < 8) g = r * 8 + c; return out(); } const c = Math.round(hitP.x / G + 4), r = hitP.z < 0 ? Math.min(4, Math.round((hitP.z + GAP) / G + 4.5)) : Math.max(5, Math.round((hitP.z - GAP) / G + 4.5)); if (c >= 0 && c < 9 && r >= 0 && r < 10) g = r * 9 + c; } return out();
   };
   API.at = s => { const v = new V3(X(s), 0, Z(s)).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 
