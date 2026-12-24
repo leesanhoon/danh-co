@@ -5,8 +5,19 @@
   const VUA = window.CO === 'vua', UP = window.CO === 'up', LU = VUA ? CV : UP ? CU : XQ, N = VUA ? 64 : 90, fr = m => VUA ? (m >> 6) & 63 : ((m % 8100) / 90) | 0, dst = m => VUA ? m & 63 : m % 90, CO = window.CO, VAN = { tuong: '.van', up: '.vanup', vua: '.vanvua' }[CO], COQ = CO === 'tuong' ? '' : 'co=' + CO;
   const TEN = ['', 'Tướng', 'Sĩ', 'Tượng', 'Mã', 'Xe', 'Pháo', 'Tốt'];
   const KEY = 'danhco', load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(KEY + k) || '{}')); } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { } };
-  const S = load('.cai', { fight: 'day', sound: true, label: true, level: 2, side: 1, name: '', hint: false });
-  const LITE = Q.has('lite') || (!Q.has('dep') && (matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700));
+  const S = load('.cai', { fight: 'day', sound: true, label: true, level: 2, side: 1, name: '', hint: false, gfx: 'auto' });
+  // Mức đồ hoạ: 0 nhẹ, 1 vừa, 2 đẹp. S.gfx là mức người chơi chọn; 'auto' thì đoán theo card đồ hoạ rồi theo tốc độ đo được (lưu ở .may)
+  const GPU = (() => { try { const g = document.createElement('canvas').getContext('webgl'), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)), x = g.getExtension('WEBGL_lose_context'); x && x.loseContext(); return n; } catch { return ''; } })();
+  const SOFT = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU), PHONE = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 700, MUC = { auto: 'tự chọn', 0: 'nhẹ', 1: 'vừa', 2: 'đẹp' };
+  function guessTier() {
+    if (PHONE || SOFT || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 2) return 0;
+    if (/\b(GT ?\d{3}M?|GTX ?[4-7]\d\dM?|9[1-4]0MX?|MX ?\d{3}|HD Graphics|HD \d{4}|R[57] M?\d{3})\b/i.test(GPU)) return 0;
+    if (/Arc.*[AB]\d{3}/i.test(GPU)) return 2;
+    if (/Iris|Arc|GTX ?(9[56]0|10[35]0)|RX ?[45][56]0/i.test(GPU)) return 1;
+    return /intel|Vega|Radeon(\(TM\))? Graphics/i.test(GPU) ? 0 : 2;
+  }
+  const may = load('.may', { gpu: '', max: 2 }); if (may.gpu !== GPU) { may.gpu = GPU; may.max = 2; }
+  const TIER = Q.has('lite') ? 0 : Q.has('dep') ? 2 : Q.has('muc') ? +Q.get('muc') : S.gfx !== 'auto' ? +S.gfx : Math.min(guessTier(), may.max), LITE = TIER === 0, AUTO = S.gfx === 'auto' && !['lite', 'dep', 'muc'].some(k => Q.has(k));
   const WS = Q.get('ws') || (location.hostname === 'danhco.tanninh.id.vn' ? 'wss://danhco-ws.tanninh.id.vn' : 'ws://127.0.0.1:8108');
   const FIGHT = { day: 'đầy đủ', nhanh: 'lướt nhanh', tat: 'tắt' }, SIDE = { 1: VUA ? 'Trắng' : 'Đỏ', '-1': 'Đen' }, GL = VUA ? { 1: '♚♛♝♞♜♟', '-1': '♚♛♝♞♜♟' } : { 1: '帥仕相傌俥炮兵', '-1': '將士象馬車砲卒' };
   const WHY = { chieubi: 'Chiếu hết.', hetnuoc: VUA ? 'Hết nước đi mà vua không bị chiếu.' : 'Bên thua không còn nước đi.', '50nuoc': '50 lượt liền không ăn quân, không đi tốt.', chieudai: 'Chiếu liên tục lặp lại thế cờ 3 lần nên bị xử thua.', laplai: 'Thế cờ lặp lại 3 lần.', hetquan: VUA ? 'Hai bên không đủ quân để chiếu hết.' : 'Hai bên không còn quân tấn công.', '60nuoc': '60 lượt liền không ăn quân.', chiuthua: 'Bên thua xin chịu thua.', thoathuan: 'Hai bên đồng ý hoà.', roiphong: 'Đối thủ đã rời phòng.' };
@@ -27,7 +38,7 @@
     show('bUndo', mode !== 'mang'); $('bUndo').disabled = !moves.length || busy && mode === 'hai' || mode === 'may' && moves.length < (me > 0 ? 1 : 2);
     show('mDraw', mode === 'mang' && !over); show('mResign', !over && mode !== 'hai'); $('bFlat').setAttribute('aria-pressed', !!S.flat); $('bFight').lastElementChild.textContent = 'Cảnh đánh: ' + FIGHT[S.fight];
   }
-  function settings() { $('sFight').textContent = 'Cảnh đánh: ' + FIGHT[S.fight]; $('sSound').textContent = 'Âm thanh: ' + (S.sound ? 'bật' : 'tắt'); $('sLabel').textContent = 'Biển tên quân: ' + (S.label ? 'hiện' : 'ẩn'); SFX.set(S.sound); if (ready && mode) { G.labels(S.label); } save('.cai', S); hud(); }
+  function settings() { $('sFight').textContent = 'Cảnh đánh: ' + FIGHT[S.fight]; $('sSound').textContent = 'Âm thanh: ' + (S.sound ? 'bật' : 'tắt'); $('sLabel').textContent = 'Biển tên quân: ' + (S.label ? 'hiện' : 'ẩn'); $('sGfx').textContent = $('gfxHome').textContent = 'Đồ hoạ: ' + MUC[S.gfx] + (S.gfx === 'auto' ? ' (' + MUC[TIER] + ')' : ''); SFX.set(S.sound); if (ready && mode) { G.labels(S.label); } save('.cai', S); hud(); }
   const cycleFight = () => { S.fight = { day: 'nhanh', nhanh: 'tat', tat: 'day' }[S.fight]; settings(); toast('Cảnh đánh: ' + FIGHT[S.fight], true); };
 
   // ---------- Cảnh phim mở màn ----------
@@ -115,7 +126,8 @@
   $('share').onclick = async () => { const u = url(net.code); try { if (navigator.share && LITE) await navigator.share({ title: 'Đánh Cờ 3D', text: `Vào đánh ${VUA ? 'cờ vua' : UP ? 'cờ úp' : 'cờ tướng'} với mình`, url: u }); else { await navigator.clipboard.writeText(u); toast('Đã chép link, dán gửi bạn nhé', true, 2500); } } catch (e) { if (e.name !== 'AbortError') toast(u, true, 9000); } };
   $('resume').onclick = () => { const v = load(VAN, {}); level = v.level || 0; setup(v.mode, v.me, v.moves, v.deal); begin(); next(); };
   $('bUndo').onclick = undo; $('bFlat').onclick = () => { S.flat = !S.flat; G.flat(S.flat); save('.cai', S); hud(); mark(); }; $('bFight').onclick = cycleFight; $('bTurn').onclick = () => { viewSide = -viewSide; G.view(viewSide); hud(); }; $('bMenu').onclick = () => show('menu', true);
-  $('sFight').onclick = cycleFight; $('sSound').onclick = () => { S.sound = !S.sound; settings(); }; $('sLabel').onclick = () => { S.label = !S.label; settings(); };
+  $('sFight').onclick = cycleFight; $('sSound').onclick = () => { S.sound = !S.sound; settings(); }; $('sGfx').onclick = $('gfxHome').onclick = () => { const L = ['auto', 0, 1, 2]; S.gfx = L[(L.findIndex(x => String(x) === String(S.gfx)) + 1) % 4]; settings(); show('gfxGo', true); show('gfxGo2', true); }; $('gfxGo').onclick = $('gfxGo2').onclick = () => location.reload();
+  $('sLabel').onclick = () => { S.label = !S.label; settings(); };
   $('mDraw').onclick = () => { net.send({ t: 'draw' }); show('menu', false); toast('Đã gửi lời xin hoà', true); }; $('mResign').onclick = () => { show('menu', false); if (mode === 'mang') net.send({ t: 'resign' }); else { wid++; const g = ++gen; over = { win: -me, why: 'chiuthua' }; store(); if (fighting) G.skip(); fighting = false; chain.then(() => { if (g === gen) { busy = false; finish(over); } }); } };
   $('askY').onclick = () => { net.send({ t: 'draw' }); show('ask', false); }; $('askN').onclick = () => { net.send({ t: 'nodraw' }); show('ask', false); };
   $('mHome').onclick = $('endHome').onclick = () => { leave(); home(); }; $('again').onclick = () => { if (mode === 'mang') return net.send({ t: 'again' }); setup(mode, me); begin(); store(); opening(); next(); };
@@ -129,14 +141,22 @@
   function layout() { const w = innerWidth, h = innerHeight; G.pad(h < 480 ? { t: .06, b: .03, l: .02, r: .1 } : { t: Math.min(.16, 70 / h), b: Math.min(.16, 84 / h), l: .01, r: .01 }); G.resize(); }
 
   // ---------- Vòng chạy ----------
-  let last = 0, slow = 0, manual = Q.has('manual'); function loop(t) { requestAnimationFrame(loop); if (manual) return; const dt = (t - last) / 1000; last = t; if (dt <= 0 || dt > 1) return; if (document.hidden) return; G.step(dt); G.render(); slow = dt > .03 ? slow + 1 : Math.max(0, slow - 2); if (slow > 90) { slow = -120; G.quality && G.quality(); } }
+  let last = 0, manual = Q.has('manual'), nF = 0, tF = 0, skipT = 2, bad = 0; const fps = [];
+  function loop(t) { requestAnimationFrame(loop); if (manual) return; const dt = (t - last) / 1000; last = t; if (dt <= 0) return; if (dt > 1 || document.hidden) { nF = tF = 0; skipT = Math.max(skipT, .5); return; } G.step(dt); G.render(); watch(dt); }
+  // Đo tốc độ thật mỗi giây; chậm 2 giây liền thì bớt hình. Hết thứ để bớt mà vẫn chậm thì nhớ lại để lần sau mở bản nhẹ hơn
+  function watch(dt) {
+    if (skipT > 0) { skipT -= dt; return; } nF++; tF += dt; if (tF < 1) return; const f = nF / tF; nF = tF = 0; fps.push(Math.round(f)); if (fps.length > 60) fps.shift();
+    bad = f < 42 ? bad + (f < 20 ? 2 : 1) : 0; if (bad < 2) return; bad = 0; skipT = .7; if (G.quality()) { if (f < 20) G.quality(); return; }
+    if (!AUTO || !TIER || f >= 30 || may.max < TIER) return; may.max = f < 12 ? 0 : TIER - 1; save('.may', may);
+    if (!mode && !$('home').hidden) location.reload(); else toast('Máy hơi chậm. Lần mở sau game tự dùng hình nhẹ hơn', true, 4000);
+  }
   // Khi chuyển tab, trình duyệt ngừng vẽ: vẫn đẩy nước đi cho xong để không kẹt lượt
   setInterval(() => { if (document.hidden && ready && !manual) for (let i = 0; i < 20; i++) G.step(.05); }, 1000);
-  window.game = { get state() { return { mode, me, side: pos.side, moves: moves.slice(), over, busy, ready, code: net && net.code, fen: pos.fen(), sel, tg }; }, legal: () => pos.legal(), tapSq: s => tap(...G.at(s)), at: s => G.at(s), perform, step: n => { for (let i = 0; i < n; i++) G.step(1 / 60); }, draw: () => G.render(), S, err: null };
+  window.game = { get state() { return { mode, me, side: pos.side, moves: moves.slice(), over, busy, ready, code: net && net.code, fen: pos.fen(), sel, tg }; }, legal: () => pos.legal(), tapSq: s => tap(...G.at(s)), at: s => G.at(s), perform, step: n => { for (let i = 0; i < n; i++) G.step(1 / 60); }, draw: () => G.render(), S, err: null, get may() { return { GPU, TIER, AUTO, fps }; } };
   if (Q.has('noscene')) { show('load', false); show('home', true); if (Q.get('screen')) { show('title', false); show(Q.get('screen'), true); mode = 'may'; hud(); $('endT').textContent = 'Bạn thắng!'; $('endW').textContent = WHY.chieubi; settings(); } return; }
   const safe = f => (...a) => { try { f(...a); } catch (e) { console.warn('âm thanh', e); } }; G.onSound = safe((n, o) => SFX.play(n, o)); G.onMood = safe(m => SFX.mood(m)); G.onCaption = caption; G.onCine = v => { film = v; document.body.classList.toggle('film', v); hud(); }; G.onStep = safe((t, d) => SFX.steps(t, d));
-  G.init(cv, { lite: LITE, v: ver }, p => $('loadB').style.transform = `scaleX(${p})`).then(() => {
-    ready = true; settings(); layout(); home(); requestAnimationFrame(loop);
+  G.init(cv, { lite: LITE, mid: TIER === 1, pc: !PHONE, soft: SOFT && AUTO, v: ver }, p => $('loadB').style.transform = `scaleX(${p})`).then(() => {
+    ready = true; settings(); show('soft', SOFT && AUTO); layout(); home(); requestAnimationFrame(loop);
     const c = (Q.get('phong') || '').toUpperCase(); if (!c) return; const r = load('.phong', {}); if (r.code === c && r.token) return connect({ t: 'join', code: c, token: r.token, name: S.name });
     joinCode = c; goMode = 'mang'; show('home', false); show('setup', true); $('setT').textContent = 'Bạn được mời vào trận'; show('fLevel', false); show('fSide', false); show('fName', true); $('start').textContent = 'Vào phòng ' + c; opts();
   }).catch(e => { window.game.err = String(e); $('loadT').textContent = 'Không tải được hình 3D. Hãy tải lại trang hoặc đổi trình duyệt.'; console.error(e); });

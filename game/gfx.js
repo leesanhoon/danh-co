@@ -303,8 +303,8 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   }
   // ---------- Khởi tạo ----------
   API.init = async function (cv, o, onProgress) {
-    opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: !(opt.lite && devicePixelRatio >= 2), powerPreference: 'high-performance' });
-    R.setPixelRatio(Math.min(devicePixelRatio || 1, opt.lite ? 1.5 : 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !opt.lite; R.shadowMap.type = THREE.PCFShadowMap;
+    opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: opt.lite && !opt.soft && devicePixelRatio < 2, powerPreference: 'high-performance' });
+    R.setPixelRatio(opt.soft ? .6 : Math.min(devicePixelRatio || 1, opt.lite ? opt.pc ? 1 : 1.5 : opt.mid ? 1 : 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !opt.lite; R.shadowMap.type = THREE.PCFShadowMap;
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, cam, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
     const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
@@ -312,7 +312,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     await Promise.all(names.filter(k => FACE[k]).map(async k => { const t = await new THREE.TextureLoader().loadAsync('tex/mat/' + k + '.webp' + q).catch(() => null); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceTex[k] = t; } })); // thiếu ảnh thì dùng mặt gốc
     if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
-    if (!VUA) makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost();
+    if (!VUA) makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost(); if (opt.mid) { botAO(); botShadow(); botWater(); }
     const rg = (a, b, c, op = .9) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = .06; m.renderOrder = 2; m.visible = false; scene.add(m); return m; };
     ring = rg(.98, 1.18, 0xffd65a); lastA = rg(.5, .62, 0xfff0c0, .7); lastB = rg(1.0, 1.12, 0xfff0c0, .7); checkRing = rg(1.0, 1.3, 0xff3a24);
     const im = (geo, c, k) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .92, depthWrite: false }), k); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); return m; };
@@ -599,7 +599,9 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     dt = Math.min(dt, .1); if (slowT > 0) slowT -= dt; const d = dt * API.speed * (slowT > 0 ? slowK : 1); time += dt;
     for (const w of tweens.slice()) { w.t += d; const u = Math.min(1, w.t / w.dur); w.fn(u); if (u >= 1) { const i = tweens.indexOf(w); if (i >= 0) tweens.splice(i, 1); w.done(); } }
     if (!flat) for (const L of [pieces.values(), dying, foe ? [foe] : []]) for (const o of L) { const r = o.root.position, w = o.moving ? 0 : wadeY(r.z) - Math.min(0, r.y), y = o.body.position.y; o.body.position.y = Math.abs(w - y) < .002 ? w : y + (w - y) * Math.min(1, d * 14); if (y > -.4 && o.body.position.y <= -.4) { splash(r.x, r.z); splash(r.x, r.z); } }
-    if (!flat) for (const o of pieces.values()) if (!o.still) for (const a of o.actors) a.mixer.update(d);
+    // Bản nhẹ: lúc không có cảnh đánh, mỗi khung chỉ cử động một nửa số quân
+    odd ^= 1; const half = opt.lite && !cine.on && !tweens.length; let pi = 0; if (!flat) for (const o of pieces.values()) { o.lag = (o.lag || 0) + d; if (half && (pi++ & 1) !== odd) continue; if (!o.still) for (const a of o.actors) a.mixer.update(o.lag); o.lag = 0; }
+    if (halfShadow) R.shadowMap.needsUpdate = !!odd;
     for (const o of dying) for (const a of o.actors) a.mixer.update(d); if (foe) for (const a of foe.actors) a.mixer.update(d);
     stepBits(d); stepMood(dt); ENV.water.step(dt); ENV.windT.value += dt;
     if ((fireT += dt) > (opt.lite ? .2 : .07)) { fireT = 0; if (!flat) for (const f of fires) if (camps[f.s].visible) puff(f.x + rr(.35), f.y + 1.2, f.z + rr(.35), { vy: 1.5, vx: rr(.3), d: .6, a: .85, k0: .75, k1: .1, c: Math.random() < .6 ? 0xff6a18 : 0xffb648, add: true, hot: 1.5 }); }
@@ -612,7 +614,14 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     // trại phía sau lưng người xem che bàn cờ thì ẩn đi
     for (const s of [1, -1]) { const cz = cam.position.z * s; camps[s].visible = cine.all || cz < 16 || cz > 24 && cam.position.y * 5 / (cz - 13) > 4.2; }
   };
-  API.quality = () => { if (post && post.ao.enabled) { post.ao.enabled = false; return; } const k = R.getPixelRatio(); if (k > .75) { R.setPixelRatio(k * .8); API.resize(); } else if (R.shadowMap.enabled) { R.shadowMap.autoUpdate = false; } }; // máy yếu: giảm độ nét dần
+  // Máy yếu: bớt dần từng thứ, thứ nặng mà ít thấy khác thì bớt trước. Trả về false khi không còn gì để bớt
+  let odd = 0, halfShadow = false; const once = f => { let used = false; return () => { if (used || f() === false) return false; return used = true; }; };
+  const botAO = once(() => { if (!post) return false; post.ao.enabled = false; });
+  const botShadow = once(() => { if (!R.shadowMap.enabled) return false; const h = sun.shadow; h.mapSize.set(2048, 2048); if (h.map) { h.map.dispose(); h.map = null; } R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = halfShadow = true; });
+  const botWater = once(() => { const w = ENV.water; if (opt.lite || !w.mesh) return false; w.mesh.onBeforeRender = () => { }; w.U.uRef.value = 0; });
+  const botGrass = once(() => { if (opt.lite || !ENV.grass) return false; ENV.grass.count = ENV.grass.count * .35 | 0; });
+  const sharp = lo => { const k = R.getPixelRatio(); if (k <= lo + .01) return false; R.setPixelRatio(Math.max(lo, k > 1.01 ? 1 : k * .82)); API.resize(); return true; };
+  API.quality = () => botAO() || sharp(1) || botShadow() || botWater() || botGrass() || sharp(opt.lite ? .55 : .75);
   API.render = () => { if (post) post.C.render(); else R.render(scene, cam); };
   API.info = () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, pieces: pieces.size, busy: tweens.length });
   API.debug = () => ({ scene, cam, orbit, pieces, M });
