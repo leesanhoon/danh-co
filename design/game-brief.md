@@ -33,3 +33,11 @@ Người xem chê: khó tập trung, cảnh đánh làm ngắt mạch suy nghĩ.
 - mint.gg (trang ghi CC0): nhân vật, voi, ngựa, xe, pháo, nhà cửa.
 - 3dassets.dev, gói Imperial China Palace and Garden: cảnh nền (CC0 1.0, đã xem trang giấy phép 23/12/2026).
 - Quaternius Universal Animation Library (CC0): động tác người.
+
+## Nâng đồ hoạ từ chi tiết ra tổng thể (Hoon chốt 25/12/2026)
+Làm kỹ từng món, soi gần trong bàn cờ thật, đạt rồi mới sang món sau. Không đổi luật, độ khó, máy chơi, phòng mạng.
+1. Quân Xe (món mẫu để Hoon so sánh): xe đúng tỉ lệ với ngựa, càng và dây nối vào ngựa, gỗ có thớ, đồng nẹp.
+2. Chất liệu chung: vải có thớ và nếp, màu phe không lem lên da người và da ngựa.
+3. Voi (chòi), Pháo (kiểu dáng Á Đông cổ), rồi Mã, Sĩ, Tướng, Tốt.
+4. Cờ vua: thiết kế lại quân Tượng thành nhân vật riêng, không giống phù thuỷ trong phim; rồi các quân còn lại.
+5. Bàn đá, cờ hiệu, trại lính, sau cùng là ánh sáng toàn cảnh.
