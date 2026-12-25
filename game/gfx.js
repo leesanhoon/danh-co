@@ -40,7 +40,8 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
     ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .22, .035 + l * .62] : null },
-    voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
+    voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .8, l * .85] : null },
+    choi: { '-1': (h, s, l) => isRed(h, s) ? [220, Math.min(.95, s * 1.4), l * .8] : null }, // sơn chòi đậm hơn để nắng chiều không át thành nâu
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null },
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
   };
@@ -65,9 +66,9 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
   const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
-    const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
+    const o = m.clone(), pk = /^choi/.test(m.name) ? 'choi' : name, f = PAINT[pk] && PAINT[pk][side]; o.side = THREE.FrontSide;
     if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
-    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^choi/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
+    if (opt.lite) { o.metalness = Math.min(o.metalness, .5); if (/^choi/.test(m.name) || name === 'xe' || name === 'phao') o.roughness = 1.4; } o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^choi/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
   }
 
   // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
@@ -102,7 +103,8 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
         .replace('#include <color_fragment>', `#include <color_fragment>
 float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0}),grime=n3(vBP*9.);
 diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : '.55'});`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);' + (!VUA && (name === 'xe' || name === 'phao') ? 'roughnessFactor=max(roughnessFactor,mix(.68,.16,mt));' : '')) // sơn và gỗ không loá trắng khi ngược nắng, vẫn nhận ra màu phe
+       
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float wv=sin((vBP.x+vBP.z)*900.)*sin(vBP.y*900.)*(1.-smoothstep(.0008,.0022,px)),hm=n3(vBP*70.)*2.6,hh=mix(${skin},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);vec3 nn=abs(dt)*normal+gd;float nl=dot(nn,nn);if(nl>1e-20&&nl<1e20)normal=nn/sqrt(nl);}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK);}');

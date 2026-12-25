@@ -62,7 +62,7 @@
   }
 
   let wrecks = [], woodM, woodG; const rr = k => (Math.random() - .5) * k;
-  function warm(src, tex) { if (src) slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.3, 1.1, .9); woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
+  function warm(src, tex) { if (src) slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.1, 2.6, 2.9); /* ảnh gỗ gốc ngả đỏ, kéo về nâu để vụn không lẫn màu phe đỏ */ woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
   // Vỡ xe: các bộ phận bật ra theo hướng bị đánh, kèm ván gỗ gãy
   // Dựng sẵn kiểu vẽ của mảnh vỡ (thường và lúc mờ dần) để lúc vỡ không khựng; giữ lại vật liệu thì card đồ họa mới không bỏ đi
   function prep(src, base, gun, lite, tex) {
