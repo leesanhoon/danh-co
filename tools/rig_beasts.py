@@ -195,9 +195,19 @@ def xe():  # chiến xa tự thiết kế: tools/build_chariot.py -> assets-src/
     ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
     clip(rig, 'run', 1.0, lambda u: {'banh': (2 * PI * u * -2,), 'root': (.006 * S(4 * PI * u), 0, (0, 0, .006 * abs(S(4 * PI * u))))}, 24)
     out('xe', rig, ob)
-def phao():
-    ob = load('old-iron-cannon', 7000); rig = armature('phao', [('root', Vector((0, .2, -.3)), Vector((0, .2, -.1)), None)]); bind(ob, rig, [{'root': 1} for _ in ob.data.vertices])
-    def fire(u): k = ease(u / .06) * (1 - ease((u - .2) / .7)); return {'root': (-.10 * k * (1 if u < .3 else .3), 0, (0, .30 * k, 0))}
+def phao():  # pháo tự thiết kế: tools/build_cannon.py -> assets-src/phao.glb (than + banh)
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; V = Vector
+    bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/phao.glb')
+    obs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
+    for k, o in obs.items():
+        bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .17 if LITE else .72; bpy.ops.object.modifier_apply(modifier='d')
+        o.vertex_groups.new(name='root' if k == 'than' else 'banh').add(range(len(o.data.vertices)), 1, 'REPLACE')
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in obs.values(): o.select_set(True)
+    bpy.context.view_layer.objects.active = ob = obs['than']; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join()
+    rig = armature('phao', [('root', V((0, .2, 0)), V((0, .2, .2)), None), ('banh', V((0, .02, .40)), V((0, .02, .50)), 'root')])
+    ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
+    def fire(u): k = ease(u / .06) * (1 - ease((u - .2) / .7)); return {'root': (-.05 * k * (1 if u < .3 else .3), 0, (0, .30 * k, 0)), 'banh': (.75 * k,)}  # giật lùi, bánh lăn theo
     clip(rig, 'attack', 1.4, fire, 34); out('phao', rig, ob)
 w = sys.argv[sys.argv.index('--') + 1:]
 for n in (['ngua', 'voi', 'xe', 'phao'] if w == ['all'] else w): {'xe': xe, 'phao': phao}.get(n, lambda: beast(n))()

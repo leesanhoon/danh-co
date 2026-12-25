@@ -41,7 +41,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
     ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .22, .035 + l * .62] : null },
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
-    xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
+    xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null },
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
   };
   const SI_DA = l => [22, .34, l * .74]; // da sĩ gốc trắng bệch, tóc ánh xanh: chỉnh riêng, không nhuộm theo áo
@@ -526,10 +526,10 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (!v) { await go(o, x, z, o.t >= 7 || o.t < 3 ? 'walk' : 'run', SPEED[o.t] * (L > 8 ? 1.5 : 1)); act(o, 'idle'); await home(o); return; }
     cine.fresh = cine.w < .05; const T = new V3(x, 0, z), done = async f => { await f; unshot(); await home(o); };
     if (o.t === 6) { // pháo: cận cảnh khai hoả, theo đạn, rồi cắt sang chỗ nổ
-      face(v, -dx, -dz); const P1 = new V3(p.x + dx * .4, 0, p.z + dz * .4), V = v.root.position, s = new V3(p.x + dx * 1.35, 1.25, p.z + dz * 1.35), u0 = clamp(1 - 16 / L, 0, .5);
-      const fuse = async n => { for (let i = 0; i < n; i++) { sparksFuse(p.x - dx * .55, 1.22, p.z - dz * .55); await wait(.09); } };
+      face(v, -dx, -dz); const P1 = new V3(p.x + dx * .4, 0, p.z + dz * .4), V = v.root.position, s = new V3(p.x + dx * 1.22, .91, p.z + dz * 1.22), u0 = clamp(1 - 16 / L, 0, .5);
+      const fuse = async n => { for (let i = 0; i < n; i++) { sparksFuse(p.x - dx * .41, .95, p.z - dz * .41); await wait(.09); } };
       const fire = () => { o.actors[0] && play(o.actors[0], 'attack', true); boom(s.x, s.y, s.z, 1.15, dx, dz); for (let i = 0; i < 16; i++) { const u = i / 16; puff(s.x + dx * u * 1.5, s.y + rr(.15), s.z + dz * u * 1.5, { vx: dx * 4, vz: dz * 4, drag: 4, d: .3 + u * .15, a: .9, k0: .35 + u * .5, k1: .9 + u * 1.1, c: u < .4 ? 0xffd08a : 0xff7420, add: true, hot: 1.3 }); } ringDust(p.x, p.z, 10, .6); orbit.shake = .4; hitStop(.1); snd('phao'); };
-      const shell = async (tx, tz, from, dur, each) => { const ball = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: .45, metalness: .8 })); ball.castShadow = true; scene.add(ball); await tween(dur, w => { const u = from + (1 - from) * w; ball.position.set(s.x + (tx - s.x) * u, 1.3 + (3 + L * .12) * 4 * u * (1 - u) - .8 * u, s.z + (tz - s.z) * u); each && each(ball.position, w); puff(ball.position.x, ball.position.y, ball.position.z, { d: .7, a: .45, k0: .22, k1: .8, c: 0x8a8279 }); }); scene.remove(ball); };
+      const shell = async (tx, tz, from, dur, each) => { const ball = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: .45, metalness: .8 })); ball.castShadow = true; scene.add(ball); await tween(dur, w => { const u = from + (1 - from) * w; ball.position.set(s.x + (tx - s.x) * u, s.y + (3 + L * .12) * 4 * u * (1 - u) - (s.y - .5) * u, s.z + (tz - s.z) * u); each && each(ball.position, w); puff(ball.position.x, ball.position.y, ball.position.z, { d: .7, a: .45, k0: .22, k1: .8, c: 0x8a8279 }); }); scene.remove(ball); };
       angle(P1, dx, dz, o, v, { ang: 2.1, d: 4.3, h: 1.5, ly: 1.05, fov: 40, cut: false, push: .4, side: -1 }); await fuse(7); fire(); await wait(.32);
       { // phát đầu rơi cạnh, đối thủ nhảy tránh rồi hô xung phong
         const q = Math.random() < .5 ? 1 : -1, mx = x + dz * q * 1.15, mz = z - dx * q * 1.15; angle(T, dx, dz, o, v, { ang: .7, d: beast(v) ? 7 : 5.4, h: .7, ly: 1.5, fov: 44 }); act(v, 'guard', false, .1); let dodged = false;
