@@ -147,17 +147,20 @@ def beast(name):
         for s in 'LR': d.update({'upF' + s: (.5 * k * (1 - .5 * r),), 'loF' + s: (-1.1 * k * (1 - .6 * r),), 'upB' + s: (.35 * k,), 'loB' + s: (-.6 * k * (1 - .5 * r),)})
         return d
     clip(rig, 'die', 1.6, die, 30); out(name, rig, ob)
-def xe():
-    ob = load('roman-war-chariot', 8000); V = Vector
-    wh = {'wF': (.235, -.175, .165), 'wB': (.74, -.115, .215)}
-    rig = armature('xe', [('root', V((0, .5, 0)), V((0, .5, .2)), None)] + [(k, V((0, y, z)), V((0, y, z + .1)), 'root') for k, (y, z, _) in wh.items()]); W = []
-    for v in ob.data.vertices:
-        p = v.co; g = 'root'
-        for k, (y, z, r) in wh.items():
-            if abs(p.x) > .235 and math.hypot(p.y - y, p.z - z) < r: g = k
-        W.append({g: 1})
-    bind(ob, rig, W)
-    clip(rig, 'run', 1.0, lambda u: {'wF': (2 * PI * u * -2,), 'wB': (2 * PI * u * -2,), 'root': (.01 * S(4 * PI * u), 0, (0, 0, .006 * abs(S(4 * PI * u))))}, 24)
+def xe():  # chiến xa tự thiết kế: tools/build_chariot.py -> assets-src/chien-xa.glb (than + banh)
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; V = Vector
+    bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/chien-xa.glb')
+    obs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
+    for k, o in obs.items():
+        if LITE:
+            bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .24; bpy.ops.object.modifier_apply(modifier='d')
+        o.vertex_groups.new(name='root' if k == 'than' else 'banh').add(range(len(o.data.vertices)), 1, 'REPLACE')
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in obs.values(): o.select_set(True)
+    bpy.context.view_layer.objects.active = ob = obs['than']; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join()
+    rig = armature('xe', [('root', V((0, .5, 0)), V((0, .5, .2)), None), ('banh', V((0, .98, .60)), V((0, .98, .70)), 'root')])
+    ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
+    clip(rig, 'run', 1.0, lambda u: {'banh': (2 * PI * u * -2,), 'root': (.006 * S(4 * PI * u), 0, (0, 0, .006 * abs(S(4 * PI * u))))}, 24)
     out('xe', rig, ob)
 def phao():
     ob = load('old-iron-cannon', 7000); rig = armature('phao', [('root', Vector((0, .2, -.3)), Vector((0, .2, -.1)), None)]); bind(ob, rig, [{'root': 1} for _ in ob.data.vertices])
