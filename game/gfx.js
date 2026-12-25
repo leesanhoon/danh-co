@@ -92,8 +92,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,fc.rgb,fa);`)
   // Nhìn gần: sợi vải dệt, kim loại gõ búa, viền sáng ngược nắng, gấu áo lấm bụi
   function detail(m, name) {
     // Mỗi loại bề mặt một kiểu nhám: lông ngựa mịn, da voi nhăn, gỗ trơn, vải dệt
-    const skin = VUA ? 'hm*.35' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
-    const y0 = M[name].min.toFixed(3); m.customProgramCacheKey = () => 'ct' + name;
+    const skin = VUA ? 'hm*.35' : /^choi/.test(m.name) ? 'hm*.12' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
+    const y0 = M[name].min.toFixed(3); const son = !VUA && (name === 'xe' || name === 'phao' || /^choi/.test(m.name)); // đồ gỗ sơn: xe, pháo, chòi voi
+    m.customProgramCacheKey = () => 'ct' + name + (son ? 's' : '') + (/^choi/.test(m.name) ? 'c' : '');
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -102,12 +103,12 @@ float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0}),grime=n3(vBP*9.);
-diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : '.55'});`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);' + (!VUA && (name === 'xe' || name === 'phao') ? 'roughnessFactor=max(roughnessFactor,mix(.68,.16,mt));' : '')) // sơn và gỗ không loá trắng khi ngược nắng, vẫn nhận ra màu phe
+diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : /^choi/.test(m.name) ? '0.' : '.55'});`) // chòi ở trên lưng voi, không dính bụi đất chân quân
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);' + (son ? 'roughnessFactor=max(roughnessFactor,mix(.68,.16,mt));' : '')) // sơn và gỗ không loá trắng khi ngược nắng, vẫn nhận ra màu phe
        
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float wv=sin((vBP.x+vBP.z)*900.)*sin(vBP.y*900.)*(1.-smoothstep(.0008,.0022,px)),hm=n3(vBP*70.)*2.6,hh=mix(${skin},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);vec3 nn=abs(dt)*normal+gd;float nl=dot(nn,nn);if(nl>1e-20&&nl<1e20)normal=nn/sqrt(nl);}`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK);}');
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK)*${son ? '.15' : '1.'};}`); // mặt phẳng nhìn xiên: viền sáng phủ kín cả tấm làm sai màu sơn
     };
   }
 
