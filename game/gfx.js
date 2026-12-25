@@ -39,7 +39,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
-    ngua: { '-1': (h, s, l) => h < 45 || h > 338 ? [220, s * .18, l * .42] : null },
+    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [220, s * .18, l * .42] : null },
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
@@ -62,7 +62,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     });
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
   }
-  const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .14, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
+  const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
@@ -177,7 +177,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
     else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) sword(add('si', 1.02), side, .95); else if (t === 3) add('voi', 1.18);
     else if (t === 4) actors.push(mount(add('ngua', 1.12), side, .9));
-    else if (t === 5) { add('xe', 1); add('ngua', .92, 0, .62); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.95); body.add(d.g); actors.push(d); }
+    else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
     else add('linh', 1); if (hid) clay(actors[0], side);
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
