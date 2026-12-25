@@ -421,7 +421,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     act(v, 'die', true, .15, 1.05); snd('voi', { rate: .75 }); orbit.shake = Math.max(orbit.shake, .25);
     if (hunter && cine.on) { camHold = false; angle(new V3(x + dx * .5, 0, z + dz * .5), dx, dz, hunter, v, { ang: 1.2, d: 7.4, h: 1.7, ly: 1.0, fov: 46, drift: .12, side: -1 }); camHold = true; camNext = null; wait(2.3).then(() => { camHold = false; const n = camNext; camNext = null; if (n && cine.on) angle(...n); }); }
     tween(.9, u => { const e = 1 - (1 - u) * (1 - u); p.x = x + dx * .55 * pw * e; p.z = z + dz * .55 * pw * e; p.y = wadeY(p.z); }); await wait(.45); dust(p.x, p.z, 6, 1); snd('giam', { gain: .5 }); await wait(.38);
-    const T = XE.releaseVoi(v), a = v.body.rotation.y; XE.smash(T, M.voi, base, scene, { gun: 'voi', at: T.at, dx, dz, power: .55 * pw, lite: opt.lite, tex: woodTex, ground: z => Math.abs(z) < .95 ? -.82 : 0, onHit(q) { if (q.y < -.3) splash(q.x, q.z); else puff(q.x, q.y, q.z, { vx: rr(1), vy: .3, vz: rr(1), drag: 2, d: .7, a: .3, k0: .15, k1: .8, c: 0xc3a781 }); if (hits++ < 6) snd('dat', { gain: .45 }); } });
+    const T = XE.releaseVoi(v), a = v.body.rotation.y; XE.smash(T, M.voi, T.base || base, scene, { gun: 'voi', at: T.at, dx, dz, power: .55 * pw, lite: opt.lite, tex: woodTex, ground: z => Math.abs(z) < .95 ? -.82 : 0, onHit(q) { if (q.y < -.3) splash(q.x, q.z); else puff(q.x, q.y, q.z, { vx: rr(1), vy: .3, vz: rr(1), drag: 2, d: .7, a: .3, k0: .15, k1: .8, c: 0xc3a781 }); if (hits++ < 6) snd('dat', { gain: .45 }); } });
     await wait(.22); snd('giam'); snd('nga'); ringDust(p.x, p.z, 24, 1.4); dust(p.x + Math.cos(a) * .6, p.z - Math.sin(a) * .6, 12, 1.3); chips(p.x, .1, p.z, 12, .8); orbit.shake = Math.max(orbit.shake, .65); await wait(2.0);
     v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
@@ -742,7 +742,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   function warmup() {
     if (warmed || !pieces.size) return; warmed = true; const back = [], seen = new Map(), tmp = new THREE.Group();
     for (const o of pieces.values()) {
-      if (!VUA && (o.t === 5 || o.t === 6 || o.t === 3) && !seen.has('v' + o.t)) { let b; o.actors[0].obj.traverse(e => { if (e.isMesh && !b) b = e.material; }); seen.set('v' + o.t, 1); tmp.add(XE.prep(o.t === 5 ? M.xe : o.t === 3 ? M.voi : M.phao, b, o.t === 3 ? 'voi' : o.t === 6, opt.lite, woodTex)); }
+      if (!VUA && (o.t === 5 || o.t === 6 || o.t === 3) && !seen.has('v' + o.t)) { let b; o.actors[0].obj.traverse(e => { if (e.isMesh && !b) b = e.material; }); seen.set('v' + o.t, 1); tmp.add(XE.prep(o.t === 5 ? M.xe : o.t === 3 ? M.voi : M.phao, o.tower ? o.tower.mat : b, o.t === 3 ? 'voi' : o.t === 6, opt.lite, woodTex)); }
       o.body.traverse(e => { if (!e.isMesh || e.material.transparent) return; const m = e.material; if (!seen.has(m)) { const c = m.clone(); c.transparent = true; seen.set(m, c); kept.push(c); } back.push([e, m, e.frustumCulled]); });
     }
     scene.add(tmp); API.render(); for (const [e, m] of back) { e.material = seen.get(m); e.frustumCulled = false; } API.render();

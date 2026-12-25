@@ -60,6 +60,7 @@ def clip(rig, name, dur, fn, n=16):
     for i in range(n + 1):
         pose = fn(i / n)
         for pb in rig.pose.bones:
+            if pb.name == 'banh': continue  # bánh do game lăn theo quãng đường thật
             ax, ay, mv = (tuple(pose.get(pb.name, (0,))) + (0, (0, 0, 0)))[:3] if len(pose.get(pb.name, (0,))) < 3 else pose[pb.name]
             if not isinstance(mv, tuple): mv = (0, 0, 0)
             R = pb.bone.matrix_local.to_3x3(); Q = Matrix.Rotation(ay, 3, 'Y') @ Matrix.Rotation(-ax, 3, 'X')
@@ -78,6 +79,42 @@ def out(name, rig, ob):
         export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
     print('XONG', name, os.path.getsize(f'{ROOT}/{OUT}/{name}.glb') // 1024, 'KB')
 def ease(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
+def tag(o, part):
+    """Chia lưới theo từng khối rời, ghi tên bộ phận vào nhóm đỉnh m_<tên>: game/xe.js đọc dấu này để vỡ đúng bộ phận"""
+    P = [v.co.copy() for v in o.data.vertices]; up = list(range(len(P))); seen = {}
+    def f(i):
+        while up[i] != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for i, p in enumerate(P):
+        k = tuple(round(c, 4) for c in p)
+        if k in seen: up[f(i)] = f(seen[k])
+        else: seen[k] = i
+    for e in o.data.edges: up[f(e.vertices[0])] = f(e.vertices[1])
+    isl = {}
+    for i in range(len(P)): isl.setdefault(f(i), []).append(i)
+    names = {}
+    for ids in isl.values():
+        lo = Vector([min(P[i][a] for i in ids) for a in range(3)]); hi = Vector([max(P[i][a] for i in ids) for a in range(3)])
+        names.setdefault('m_' + part((lo + hi) / 2, lo, hi), []).extend(ids)
+    for k, ids in names.items(): (o.vertex_groups.get(k) or o.vertex_groups.new(name=k)).add(ids, 1, 'REPLACE')
+    print('XONG chia', o.name, {k: len(v) for k, v in names.items()})
+def part_bones(rig, ob, parent):  # thêm sau khi viết xong động tác để không sinh khoá thừa
+    bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT'); E = rig.data.edit_bones
+    for k in sorted(g.name for g in ob.vertex_groups if g.name.startswith('m_')):
+        q = E[parent(k)]; b = E.new(k); b.head = q.head; b.tail = q.tail; b.roll = q.roll; b.parent = q
+    bpy.ops.object.mode_set(mode='OBJECT')
+wheel = lambda c, lo, hi: 'wL' if c.x > 0 else 'wR'
+def cart_part(c, lo, hi):
+    if lo.y < .3: return 'ach' if abs(c.x) < .24 else 'cangL' if c.x > 0 else 'cangR'
+    if c.z < .72: return 'san'
+    if c.y < .64 and abs(c.x) < .42: return 'truoc'
+    return ('thanhL' if c.x > 0 else 'thanhR') if abs(c.x) > .38 else 'san'
+def gun_part(c, lo, hi):
+    if c.y < .75 and math.hypot(c.x, c.z - .70 + (c.y - .02) * math.tan(math.radians(7))) < .21: return 'nong'
+    return ('maL' if c.x > 0 else 'maR') if abs(c.x) > .15 else 'truc'
+def tower_part(c, lo, hi):
+    if c.z < 1.04: return 'san'
+    return ('vachL' if c.x > 0 else 'vachR') if abs(c.x) > .45 else 'vachT' if c.y < .62 else 'vachS'
 def drop_howdah(ob):  # bỏ chòi có sẵn trên mẫu voi
     import bmesh
     bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > .44 and -.06 < v.co.y < .68], context='VERTS'); bm.to_mesh(ob.data); bm.free()
@@ -102,13 +139,13 @@ def clean_rump(ob):  # mẫu gốc nhuộm màu vải lên da phía sau tấm ph
 def add_howdah(ob):  # chòi tự thiết kế: tools/build_howdah.py -> assets-src/choi.glb, gắn cứng vào thân
     old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/choi.glb'); new = [o for o in bpy.data.objects if o not in old and o.type == 'MESH']
     bpy.ops.object.select_all(action='DESELECT')
+    for o in new: tag(o, (lambda *a: 'mai') if o.name.startswith('banh') else tower_part)
     for o in new:
         o.scale = o.scale * .5; o.location = o.location * .5; o.select_set(True); bpy.context.view_layer.objects.active = o
         for m in o.data.materials: m.name = 'choi'
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     for o in new:
         if LITE: bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .22; bpy.ops.object.modifier_apply(modifier='d')
-        o.vertex_groups.new(name='body').add(range(len(o.data.vertices)), 1, 'REPLACE')
     ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
 def beast(name):
     c = CFG[name]; ob = load(c['src'], c['tris'], c.get('cut')); name == 'voi' and (drop_howdah(ob), clean_rump(ob)); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
@@ -179,35 +216,36 @@ def beast(name):
         k, r = ease(u / .35), ease((u - .25) / .45); d = {'root': (0, 1.45 * r, (0, 0, -(.18 * k * (1 - r) + fall * r))), 'neck': (-.2 * k,), 'head': (-.2 * k,)}
         for s in 'LR': d.update({'upF' + s: (.5 * k * (1 - .5 * r),), 'loF' + s: (-1.1 * k * (1 - .6 * r),), 'upB' + s: (.35 * k,), 'loB' + s: (-.6 * k * (1 - .5 * r),)})
         return d
-    clip(rig, 'die', 1.6, die, 30); out(name, rig, ob)
+    clip(rig, 'die', 1.6, die, 30)
+    if big: part_bones(rig, ob, lambda k: 'body')
+    out(name, rig, ob)
 def xe():  # chiến xa tự thiết kế: tools/build_chariot.py -> assets-src/chien-xa.glb (than + banh)
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; V = Vector
     bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/chien-xa.glb')
     obs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
     for k, o in obs.items():
+        tag(o, wheel if k == 'banh' else cart_part)
         if LITE:
             bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .24; bpy.ops.object.modifier_apply(modifier='d')
-        o.vertex_groups.new(name='root' if k == 'than' else 'banh').add(range(len(o.data.vertices)), 1, 'REPLACE')
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs.values(): o.select_set(True)
     bpy.context.view_layer.objects.active = ob = obs['than']; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join()
     rig = armature('xe', [('root', V((0, .5, 0)), V((0, .5, .2)), None), ('banh', V((0, .98, .60)), V((0, .98, .70)), 'root')])
     ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
     clip(rig, 'run', 1.0, lambda u: {'banh': (2 * PI * u * -2,), 'root': (.006 * S(4 * PI * u), 0, (0, 0, .006 * abs(S(4 * PI * u))))}, 24)
-    out('xe', rig, ob)
+    part_bones(rig, ob, lambda k: 'banh' if k[:3] == 'm_w' else 'root'); out('xe', rig, ob)
 def phao():  # pháo tự thiết kế: tools/build_cannon.py -> assets-src/phao.glb (than + banh)
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS; V = Vector
     bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/phao.glb')
     obs = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
     for k, o in obs.items():
-        bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .17 if LITE else .72; bpy.ops.object.modifier_apply(modifier='d')
-        o.vertex_groups.new(name='root' if k == 'than' else 'banh').add(range(len(o.data.vertices)), 1, 'REPLACE')
+        tag(o, wheel if k == 'banh' else gun_part); bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .17 if LITE else .72; bpy.ops.object.modifier_apply(modifier='d')
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs.values(): o.select_set(True)
     bpy.context.view_layer.objects.active = ob = obs['than']; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join()
     rig = armature('phao', [('root', V((0, .2, 0)), V((0, .2, .2)), None), ('banh', V((0, .02, .40)), V((0, .02, .50)), 'root')])
     ob.parent = rig; ob.modifiers.new('rig', 'ARMATURE').object = rig
     def fire(u): k = ease(u / .06) * (1 - ease((u - .2) / .7)); return {'root': (-.05 * k * (1 if u < .3 else .3), 0, (0, .30 * k, 0)), 'banh': (.75 * k,)}  # giật lùi, bánh lăn theo
-    clip(rig, 'attack', 1.4, fire, 34); out('phao', rig, ob)
+    clip(rig, 'attack', 1.4, fire, 34); part_bones(rig, ob, lambda k: 'banh' if k[:3] == 'm_w' else 'root'); out('phao', rig, ob)
 w = sys.argv[sys.argv.index('--') + 1:]
 for n in (['ngua', 'voi', 'xe', 'phao'] if w == ['all'] else w): {'xe': xe, 'phao': phao}.get(n, lambda: beast(n))()
