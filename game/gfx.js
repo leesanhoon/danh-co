@@ -39,9 +39,9 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
-    ngua: { '-1': (h, s, l) => h < 45 || h > 338 ? [220, s * .18, l * .42] : null },
+    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .22, .035 + l * .62] : null },
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
-    xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
+    xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null },
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
   };
   const SI_DA = l => [22, .34, l * .74]; // da sĩ gốc trắng bệch, tóc ánh xanh: chỉnh riêng, không nhuộm theo áo
@@ -62,12 +62,12 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     });
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
   }
-  const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .14, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
+  const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
     if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
-    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
+    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^choi/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
   }
 
   // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
@@ -90,6 +90,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,fc.rgb,fa);`)
 
   // Nhìn gần: sợi vải dệt, kim loại gõ búa, viền sáng ngược nắng, gấu áo lấm bụi
   function detail(m, name) {
+    // Mỗi loại bề mặt một kiểu nhám: lông ngựa mịn, da voi nhăn, gỗ trơn, vải dệt
+    const skin = VUA ? 'hm*.35' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
     const y0 = M[name].min.toFixed(3); m.customProgramCacheKey = () => 'ct' + name;
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=position;');
@@ -102,7 +104,7 @@ float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0})
 diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : '.55'});`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float wv=sin((vBP.x+vBP.z)*300.)*sin(vBP.y*300.),hm=n3(vBP*70.)*2.6,hh=mix(${VUA ? 'hm*.35' : 'wv*.55'},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);normal=normalize(abs(dt)*normal+gd);}`)
+{float wv=sin((vBP.x+vBP.z)*900.)*sin(vBP.y*900.)*(1.-smoothstep(.0008,.0022,px)),hm=n3(vBP*70.)*2.6,hh=mix(${skin},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);vec3 nn=abs(dt)*normal+gd;float nl=dot(nn,nn);if(nl>1e-20&&nl<1e20)normal=nn/sqrt(nl);}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK);}');
     };
   }
@@ -177,7 +179,7 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
     else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) sword(add('si', 1.02), side, .95); else if (t === 3) add('voi', 1.18);
     else if (t === 4) actors.push(mount(add('ngua', 1.12), side, .9));
-    else if (t === 5) { add('xe', 1.32, 0, -.42); add('ngua', .92, 0, .62); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .30, -1.0); body.add(d.g); actors.push(d); }
+    else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
     else add('linh', 1); if (hid) clay(actors[0], side);
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
@@ -625,10 +627,10 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (!v) { await go(o, x, z, o.t >= 7 || o.t < 3 ? 'walk' : 'run', SPEED[o.t] * (L > 8 ? 1.5 : 1)); act(o, 'idle'); await home(o); return; }
     cine.fresh = cine.w < .05; const T = new V3(x, 0, z), done = async f => { await f; unshot(); await home(o); };
     if (o.t === 6) { // pháo: cận cảnh khai hoả, theo đạn, rồi cắt sang chỗ nổ
-      face(v, -dx, -dz); const P1 = new V3(p.x + dx * .4, 0, p.z + dz * .4), V = v.root.position, s = new V3(p.x + dx * 1.35, 1.25, p.z + dz * 1.35), u0 = clamp(1 - 16 / L, 0, .5);
-      const fuse = async n => { for (let i = 0; i < n; i++) { sparksFuse(p.x - dx * .55, 1.22, p.z - dz * .55); await wait(.09); } };
+      face(v, -dx, -dz); const P1 = new V3(p.x + dx * .4, 0, p.z + dz * .4), V = v.root.position, s = new V3(p.x + dx * 1.22, .91, p.z + dz * 1.22), u0 = clamp(1 - 16 / L, 0, .5);
+      const fuse = async n => { for (let i = 0; i < n; i++) { sparksFuse(p.x - dx * .41, .95, p.z - dz * .41); await wait(.09); } };
       const fire = () => { o.actors[0] && play(o.actors[0], 'attack', true); boom(s.x, s.y, s.z, 1.15, dx, dz); for (let i = 0; i < 16; i++) { const u = i / 16; puff(s.x + dx * u * 1.5, s.y + rr(.15), s.z + dz * u * 1.5, { vx: dx * 4, vz: dz * 4, drag: 4, d: .3 + u * .15, a: .9, k0: .35 + u * .5, k1: .9 + u * 1.1, c: u < .4 ? 0xffd08a : 0xff7420, add: true, hot: 1.3 }); } ringDust(p.x, p.z, 10, .6); orbit.shake = .4; hitStop(.1); snd('phao'); };
-      const shell = async (tx, tz, from, dur, each) => { const ball = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: .45, metalness: .8 })); ball.castShadow = true; scene.add(ball); await tween(dur, w => { const u = from + (1 - from) * w; ball.position.set(s.x + (tx - s.x) * u, 1.3 + (3 + L * .12) * 4 * u * (1 - u) - .8 * u, s.z + (tz - s.z) * u); each && each(ball.position, w); puff(ball.position.x, ball.position.y, ball.position.z, { d: .7, a: .45, k0: .22, k1: .8, c: 0x8a8279 }); }); scene.remove(ball); };
+      const shell = async (tx, tz, from, dur, each) => { const ball = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: .45, metalness: .8 })); ball.castShadow = true; scene.add(ball); await tween(dur, w => { const u = from + (1 - from) * w; ball.position.set(s.x + (tx - s.x) * u, s.y + (3 + L * .12) * 4 * u * (1 - u) - (s.y - .5) * u, s.z + (tz - s.z) * u); each && each(ball.position, w); puff(ball.position.x, ball.position.y, ball.position.z, { d: .7, a: .45, k0: .22, k1: .8, c: 0x8a8279 }); }); scene.remove(ball); };
       angle(P1, dx, dz, o, v, { ang: 2.1, d: 4.3, h: 1.5, ly: 1.05, fov: 40, cut: false, push: .4, side: -1 }); await fuse(7); fire(); await wait(.32);
       { // phát đầu rơi cạnh, đối thủ nhảy tránh rồi hô xung phong
         const q = Math.random() < .5 ? 1 : -1, mx = x + dz * q * 1.15, mz = z - dx * q * 1.15; angle(T, dx, dz, o, v, { ang: .7, d: beast(v) ? 7 : 5.4, h: .7, ly: 1.5, fov: 44 }); act(v, 'guard', false, .1); let dodged = false;
