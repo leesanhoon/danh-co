@@ -84,7 +84,7 @@
     if (!W) { W = new Worker('ai.js?v=' + (ver || Date.now())); W.onerror = e => { window.game.err = 'máy: ' + e.message; toast('Máy gặp lỗi, hãy tải lại trang', true, 5000); }; }
     W.onmessage = e => { if (e.data.id !== wid || g !== gen) return; setTimeout(() => { if (g === gen && id === wid) perform(e.data.move); }, Math.max(0, 450 - (performance.now() - t0))); }; W.postMessage({ id, moves: seen, level: Math.min(level, SIEU - 1), co: CO }); hud();
   }
-  function undo() { if (mode === 'mang' || !moves.length) return; let n = 1; if (mode === 'may') n = pos.side === me ? 2 : 1; if (moves.length < n) return; wid++; const m = moves.slice(0, -n), v = viewSide, c = G.camera.get(); setup(mode, me, m, deal); if (v !== viewSide) { viewSide = v; G.view(v); } const o = G.debug().orbit; o.yaw = c.yaw; o.pitch = c.pitch; o.zoom = c.zoom; G.resize(); G.camera.snap(); hud(); store(); next(); }
+  function undo() { if (mode === 'mang' || !moves.length) return; let n = 1; if (mode === 'may') n = pos.side === me ? 2 : 1; if (moves.length < n) return; wid++; const m = moves.slice(0, -n), v = viewSide, c = G.camera.get(); setup(mode, me, m, deal); if (v !== viewSide) { viewSide = v; G.view(v); } const o = G.debug().orbit; o.yaw = c.yaw; o.pitch = c.pitch; o.zoom = c.zoom; G.resize(); G.camera.snap(); G.step(0); /* camera về chỗ ngay, chạm liền sau khi đi lại không bị lệch ô */ hud(); store(); next(); }
   // Tốt tới cuối bàn: hỏi muốn hoá thành quân nào
   let pick = null; const send = m => { if (mode === 'mang') { net.send({ t: 'move', m, n: moves.length }); if (UP) { wait = true; sel = -1; tg = []; return mark(); } } perform(m); }; // cờ úp qua mạng: đợi máy chủ cho biết quân vừa lật
   const promoOff = () => { pick = null; show('promo', false); };
