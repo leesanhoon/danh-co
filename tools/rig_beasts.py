@@ -78,8 +78,40 @@ def out(name, rig, ob):
         export_image_format='WEBP', export_image_quality=82, export_force_sampling=False, export_optimize_animation_size=True, export_yup=True)
     print('XONG', name, os.path.getsize(f'{ROOT}/{OUT}/{name}.glb') // 1024, 'KB')
 def ease(x): x = max(0, min(1, x)); return x * x * (3 - 2 * x)
+def drop_howdah(ob):  # bỏ chòi có sẵn trên mẫu voi
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > .44 and -.06 < v.co.y < .68], context='VERTS'); bm.to_mesh(ob.data); bm.free()
+def clean_rump(ob):  # mẫu gốc nhuộm màu vải lên da phía sau tấm phủ: trả vùng đó về màu da voi
+    import numpy as np
+    me = ob.data; uv = me.uv_layers.active.data; b = next(n for n in me.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    n = b.inputs['Base Color'].links[0].from_node
+    while n.type != 'TEX_IMAGE': n = next(i for i in n.inputs if i.is_linked).links[0].from_node
+    im = n.image; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4); mask = np.zeros((h, w), bool)
+    for p in me.polygons:
+        if p.center.y < .54: continue
+        q = [uv[l].uv for l in p.loop_indices]; yy = [me.vertices[i].co.y for i in p.vertices]
+        for i in range(1, len(q) - 1):
+            t = np.array([[a.x * w, a.y * h] for a in (q[0], q[i], q[i + 1])]); lo = np.floor(t.min(0)).astype(int) - 2; hi = np.ceil(t.max(0)).astype(int) + 3
+            lo = np.maximum(lo, 0); hi = np.minimum(hi, (w, h)); d = (t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (t[1, 1] - t[0, 1])
+            if abs(d) < 1e-6 or (hi <= lo).any(): continue
+            X, Y = np.meshgrid(np.arange(lo[0], hi[0]) + .5, np.arange(lo[1], hi[1]) + .5)
+            u = ((X - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (Y - t[0, 1])) / d; v = ((t[1, 0] - t[0, 0]) * (Y - t[0, 1]) - (X - t[0, 0]) * (t[1, 1] - t[0, 1])) / d
+            e = 2 / max(abs(d) ** .5, 1); mask[lo[1]:hi[1], lo[0]:hi[0]] |= (u > -e) & (v > -e) & (u + v < 1 + e) & (yy[0] + u * (yy[i] - yy[0]) + v * (yy[i + 1] - yy[0]) > .60)  # cắt thẳng theo từng điểm ảnh
+    c = px[..., :3]; mx, mn = c.max(-1), c.min(-1); red = mask & (c[..., 0] >= mx) & (mx - mn > .12 * np.maximum(mx, .05)); L = (mx + mn) / 2
+    px[..., :3][red] = (L[red][:, None] * np.array([1.12, 1.0, .90], np.float32)); im.pixels.foreach_set(px.ravel()); im.update(); im.pack(); print('XONG tra mau da', int(red.sum()), 'diem anh')
+def add_howdah(ob):  # chòi tự thiết kế: tools/build_howdah.py -> assets-src/choi.glb, gắn cứng vào thân
+    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/choi.glb'); new = [o for o in bpy.data.objects if o not in old and o.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in new:
+        o.scale = o.scale * .5; o.location = o.location * .5; o.select_set(True); bpy.context.view_layer.objects.active = o
+        for m in o.data.materials: m.name = 'choi'
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for o in new:
+        if LITE: bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .22; bpy.ops.object.modifier_apply(modifier='d')
+        o.vertex_groups.new(name='body').add(range(len(o.data.vertices)), 1, 'REPLACE')
+    ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
 def beast(name):
-    c = CFG[name]; ob = load(c['src'], c['tris'], c.get('cut')); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
+    c = CFG[name]; ob = load(c['src'], c['tris'], c.get('cut')); name == 'voi' and (drop_howdah(ob), clean_rump(ob)); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
         ('neck', V(c['neck'][0]), V(c['neck'][1]), 'body'), ('head', V(c['head'][0]), V(c['head'][1]), 'neck')]
     for e in 'FB':
         x, P = c[e]
@@ -117,6 +149,7 @@ def beast(name):
             t = sorted(a.items(), key=lambda x: -x[1])[:4]; q = sum(x for _, x in t); N.append({k: x / q for k, x in t})
         W = N
     bind(ob, rig, W); big = name == 'voi'
+    if big: add_howdah(ob)
     def trunk(d, u, k=1): d.update({f't{i}': (k * .12 * S(2 * PI * u - i * .8),) for i in range(3)} if big else {}); return d
     def gait(ph, amp, knee, bob, pitch):
         def f(u):

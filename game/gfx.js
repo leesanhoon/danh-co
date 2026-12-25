@@ -39,7 +39,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
-    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [220, s * .18, l * .42] : null },
+    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .22, .035 + l * .62] : null },
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .6, l * .85] : null },
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: {},
     co: { '-1': (h, s, l) => isRed(h, s) ? [220, s * .4, l * .5] : null },
@@ -67,7 +67,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), f = PAINT[name] && PAINT[name][side]; o.side = THREE.FrontSide;
     if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
-    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
+    if (opt.lite) o.metalness = Math.min(o.metalness, .5); o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^choi/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
   }
 
   // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
@@ -91,7 +91,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,fc.rgb,fa);`)
   // Nhìn gần: sợi vải dệt, kim loại gõ búa, viền sáng ngược nắng, gấu áo lấm bụi
   function detail(m, name) {
     // Mỗi loại bề mặt một kiểu nhám: lông ngựa mịn, da voi nhăn, gỗ trơn, vải dệt
-    const skin = VUA ? 'hm*.35' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.55';
+    const skin = VUA ? 'hm*.35' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
     const y0 = M[name].min.toFixed(3); m.customProgramCacheKey = () => 'ct' + name;
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=position;');
@@ -104,7 +104,7 @@ float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0})
 diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : '.55'});`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float wv=sin((vBP.x+vBP.z)*300.)*sin(vBP.y*300.),hm=n3(vBP*70.)*2.6,hh=mix(${skin},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);normal=normalize(abs(dt)*normal+gd);}`)
+{float wv=sin((vBP.x+vBP.z)*900.)*sin(vBP.y*900.)*(1.-smoothstep(.0008,.0022,px)),hm=n3(vBP*70.)*2.6,hh=mix(${skin},hm,mt)*.0011*nearK;vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);vec3 nn=abs(dt)*normal+gd;float nl=dot(nn,nn);if(nl>1e-20&&nl<1e20)normal=nn/sqrt(nl);}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);totalEmissiveRadiance+=(diffuseColor.rgb*.9+.05)*vec3(1.,.72,.42)*rm*(.35+.5*nearK);}');
     };
   }
