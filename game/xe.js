@@ -62,7 +62,8 @@
   }
 
   let wrecks = [], woodM, woodG; const rr = k => (Math.random() - .5) * k;
-  function warm(src, tex) { if (src) slice(src); if (!woodM) { const L = (n, c) => { const x = new THREE.TextureLoader().load(tex(n)); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.1, 2.6, 2.9); /* ảnh gỗ gốc ngả đỏ, kéo về nâu để vụn không lẫn màu phe đỏ */ woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
+  const goTai = []; // ảnh vân gỗ đang tải
+  function warm(src, tex) { if (src) slice(src); if (!woodM) { const L = (n, c) => { let x; goTai.push(new Promise(ok => { x = new THREE.TextureLoader().load(tex(n), () => ok(x), undefined, () => ok(null)); })); if (c) x.colorSpace = THREE.SRGBColorSpace; return x; }; woodM = new THREE.MeshStandardMaterial({ map: L('col', 1), normalMap: L('nor'), roughness: .85 }); woodM.color.setRGB(1.1, 2.6, 2.9); /* ảnh gỗ gốc ngả đỏ, kéo về nâu để vụn không lẫn màu phe đỏ */ woodG = new THREE.BoxGeometry(1, 1, 1, 6, 1, 1); const p = woodG.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getX(i)); if (e > .3) { const k = (e - .3) / .2; p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * .14 * Math.sin(p.getZ(i) * 9 + p.getY(i) * 5) * k); p.setY(i, p.getY(i) * (1 - .5 * k)); } } woodG.computeVertexNormals(); } }
   // Vỡ xe: các bộ phận bật ra theo hướng bị đánh, kèm ván gỗ gãy
   // Dựng sẵn kiểu vẽ của mảnh vỡ (thường và lúc mờ dần) để lúc vỡ không khựng; giữ lại vật liệu thì card đồ họa mới không bỏ đi
   function prep(src, base, gun, lite, tex) {
@@ -131,7 +132,7 @@
     // dây cương: chùng khi đứng, căng khi chạy
     c.slack += ((s > 1 ? .12 : .8) - c.slack) * Math.min(1, d * 5); const W = o.body; if (!W.visible) return; c.hand.getWorldPosition(A); W.worldToLocal(A);
     c.reins.forEach((e, i) => {
-      const sg = i ? 1 : -1; B.set(sg * .1, .22, .07); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .3 + .02 * n * Math.sin(c.run * 6 + i);
+      const sg = i ? 1 : -1; B.set(sg * .075, .287, .036); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .3 + .02 * n * Math.sin(c.run * 6 + i);
       for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .013, C.y + y * .013, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true;
     });
   }
@@ -177,13 +178,13 @@
   }
   function releaseVoi(o) { const c = o.tower; c.loose = true; c.box.updateWorldMatrix(true, true); c.box.visible = false; c.pad.visible = true; return { base: c.mat, g: c.frame, at: c.sway.getWorldPosition(new V3()) }; }
   // ---------- Mã: cương nối tay kỵ sĩ với đầu ngựa, người nhún và ngả theo ngựa, nhịp phi khớp quãng đường ----------
-  const F = new V3(), BQ = new Q4();
+  const F = new V3(), BQ = new Q4(), LQ = new Q4(), HQ = new Q4();
   function setupMa(o, lite) {
     const [horse, man] = o.actors, bone = horse.obj.getObjectByName('body'), hips = man.obj.getObjectByName('hips'), pivot = new THREE.Group(); o.body.updateWorldMatrix(true, false); o.body.updateMatrixWorld(true);
     o.body.add(pivot); hips.getWorldPosition(pivot.position); o.body.worldToLocal(pivot.position); pivot.updateWorldMatrix(true, false); bone.attach(pivot); pivot.attach(man.g);
     const fwd = new V3(0, 0, 1).applyQuaternion(o.body.getWorldQuaternion(new Q4())).applyQuaternion(bone.getWorldQuaternion(new Q4()).invert());
     const reins = [-1, 1].map(() => { const e = rope(leather); e.castShadow = !lite; o.body.add(e); return e; });
-    o.ride = { horse, man, bone, pivot, fwd, q0: pivot.quaternion.clone(), p0: pivot.position.clone(), reins, hand: man.obj.getObjectByName('handL'), head: horse.obj.getObjectByName('head'), last: null, yaw: 0, v: 0, ax: 0, vx: 0, az: 0, vz: 0, run: 0, slack: .6, loose: false };
+    o.ride = { horse, man, bone, pivot, fwd, q0: pivot.quaternion.clone(), p0: pivot.position.clone(), reins, hips, hand: man.obj.getObjectByName('handL'), head: horse.obj.getObjectByName('head'), mom: horse.obj.getObjectByName('mouth_socket'), legs: ['thighL', 'thighR'].map(n => ({ b: man.obj.getObjectByName(n), goc: new Q4(), dat: null })).filter(l => l.b), ao: ['capeU', 'capeL'].map(n => ({ b: man.obj.getObjectByName(n), goc: new Q4(), dat: null })).filter(l => l.b), bay: 0, last: null, yaw: 0, v: 0, ax: 0, vx: 0, az: 0, vz: 0, run: 0, slack: .6, loose: false };
   }
   function driveMa(o, d, big) {
     const c = o.ride; if (!c || c.loose || d <= 0) return; const p = o.root.position, yaw = o.body.rotation.y; if (!c.last) { c.last = p.clone(); c.yaw = yaw; }
@@ -195,11 +196,28 @@
     for (let i = 0; i < K; i++) { c.vx += ((clamp(rear * .6, -.3, .4) - acc * .006 + go * (.1 + .07 * Math.sin(ph)) - c.ax) * 150 - c.vx * 13) * h; c.ax += c.vx * h; c.vz += ((clamp(turn, -6, 6) * .025 - c.az) * 150 - c.vz * 13) * h; c.az += c.vz * h; }
     c.ax = clamp(c.ax, -.3, .5); c.az = clamp(c.az, -.2, .2); c.pivot.quaternion.copy(c.q0).multiply(dq.setFromAxisAngle(F.set(1, 0, 0), c.ax)).multiply(dq.setFromAxisAngle(F.set(0, 0, 1), c.az));
     c.pivot.position.copy(c.p0).addScaledVector(F.set(0, 1, 0).applyQuaternion(c.q0), go * .035 * (1 + Math.sin(ph + 1)) / 2);
-    const W = o.body; if (!W.visible) return; c.slack += ((Math.abs(c.v) > 1 || rear > .15 ? .15 : .6) - c.slack) * Math.min(1, d * 5); W.updateMatrixWorld(true); c.hand.getWorldPosition(A); W.worldToLocal(A);
-    c.reins.forEach((e, i) => { const sg = i ? 1 : -1; B.set(sg * .1, .22, .07); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .22 + .015 * go * Math.sin(c.run * 5 + i);
+    // tâm xoay đặt lúc dựng quân không trùng hông ở thế ngồi: bù vị trí để hông không rời mặt yên khi nghiêng
+    c.pivot.updateWorldMatrix(true, false); c.hips.updateWorldMatrix(true, false); c.hips.getWorldPosition(A); c.pivot.worldToLocal(A).multiply(c.pivot.scale);
+    c.pivot.position.add(B.copy(A).applyQuaternion(c.q0)).sub(B.copy(A).applyQuaternion(c.pivot.quaternion));
+    // chỉ thân trên nghiêng: xoay ngược hai đùi để bàn chân ở yên trong bàn đạp. Mixer không ghi lại xương khi giá trị không đổi nên phải nhớ góc gốc
+    LQ.copy(c.q0).invert().multiply(c.pivot.quaternion).invert(); c.pivot.getWorldQuaternion(BQ).invert();
+    for (const l of c.legs) {
+      if (!l.dat || !l.b.quaternion.equals(l.dat)) l.goc.copy(l.b.quaternion);
+      l.b.parent.getWorldQuaternion(HQ).premultiply(BQ); dq.copy(HQ).invert().multiply(LQ).multiply(HQ);
+      l.b.quaternion.copy(dq.multiply(l.goc)); l.dat = (l.dat || new Q4()).copy(l.b.quaternion);
+    }
+    // áo choàng bay theo tốc độ, đứng yên thì nằm trên lưng ngựa
+    c.bay += (clamp(Math.abs(c.v) / 5, 0, 1) - c.bay) * (1 - Math.exp(-d * 5)); c.man.obj.getWorldQuaternion(BQ);
+    c.ao.forEach((l, i) => {
+      if (!l.dat || !l.b.quaternion.equals(l.dat)) l.goc.copy(l.b.quaternion);
+      F.set(1, 0, 0).applyQuaternion(BQ).applyQuaternion(l.b.parent.getWorldQuaternion(HQ).invert()); const g = Math.max(0, c.ax) * .5 + c.bay * (i ? .3 + .1 * Math.sin(c.run * 6 - 1.2) : .1 + .04 * Math.sin(c.run * 6));
+      l.b.quaternion.copy(dq.setFromAxisAngle(F, g).multiply(l.goc)); l.dat = (l.dat || new Q4()).copy(l.b.quaternion);
+    });
+    const W = o.body; if (!W.visible) return; c.slack += ((Math.abs(c.v) > 1 || rear > .15 ? .15 : .6) - c.slack) * Math.min(1, d * 5); W.updateMatrixWorld(true); if (c.ao.length) { A.set(-GFX.NAM.x, GFX.NAM.y, -.01); c.hand.localToWorld(A); } else c.hand.getWorldPosition(A); W.worldToLocal(A); // võ tướng: dây đi từ giữa nắm tay
+    c.reins.forEach((e, i) => { const sg = i ? 1 : -1; if (c.mom) { c.mom.getWorldPosition(B); W.worldToLocal(B); B.x += sg * .07; } else { B.set(sg * .075, .287, .036); c.head.localToWorld(B); W.worldToLocal(B); } const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .22 + .015 * go * Math.sin(c.run * 5 + i);
       for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .012, C.y + y * .012, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true; });
   }
   function releaseMa(o) { const c = o.ride; c.loose = true; c.reins.forEach(e => e.visible = false); o.body.updateWorldMatrix(true, false); o.body.updateMatrixWorld(true); o.body.attach(c.man.g); return c; }
   function release(o) { const c = o.cart; c.loose = true; c.cart.g.visible = false; [...c.reins, ...c.shafts, c.strap].forEach(e => e.visible = false); c.man.g.rotation.set(0, 0, 0); return c; }
-  window.XE = { slice, warm, prep, smash, step, clear, setup, drive, release, setupGun, driveGun, releaseGun, setupVoi, driveVoi, releaseVoi, setupMa, driveMa, releaseMa, count: () => wrecks.length };
+  window.XE = { slice, warm, go: () => Promise.all(goTai), prep, smash, step, clear, setup, drive, release, setupGun, driveGun, releaseGun, setupVoi, driveVoi, releaseVoi, setupMa, driveMa, releaseMa, count: () => wrecks.length };
 })();

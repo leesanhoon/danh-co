@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FPS = 24
 S, C, PI = math.sin, math.cos, math.pi
 # Đầu quay về y âm. leg: (x, [(y,z) hông/vai, gối, cổ chân, bàn chân])
 CFG = {
- 'ngua': dict(src='saddled-riding-horse', tris=8000, body=((0,.72,.22),(0,-.30,.22)),
+ 'ngua': dict(src='../ngua-yen', tris=8000, body=((0,.72,.22),(0,-.30,.22)),
    neck=((0,-.36,.28),(0,-.60,.58)), head=((0,-.60,.60),(0,-.88,.40)), tail=((0,.84,.24),(0,.92,-.62)), trunk=None,
    F=(.12,[(-.28,.05),(-.16,-.38),(-.15,-.66),(-.20,-.84)]), B=(.12,[(.68,.05),(.72,-.30),(.76,-.64),(.70,-.84)]), legtop=-.05,
    headlim=lambda p: p.y < -.42 and p.z > .12, taillim=lambda p: p.y > .80 and abs(p.x) < .07 and (p.z < -.32 or p.y > .86)),
@@ -27,7 +27,7 @@ def seg(p, a, b):
 def load(src, tris, cut=None):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps = FPS
     bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/mint/{src}.glb')
-    ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]; mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
+    ms = [o for o in bpy.data.objects if o.type == 'MESH']; ob = next((o for o in ms if o.name == 'ngua'), ms[0]); [bpy.data.objects.remove(o) for o in ms if o is not ob]; mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode='OBJECT')
@@ -147,6 +147,20 @@ def add_howdah(ob):  # chòi tự thiết kế: tools/build_howdah.py -> assets-
     for o in new:
         if LITE: bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .22; bpy.ops.object.modifier_apply(modifier='d')
     ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
+def add_saddle(ob):  # yên gỗ sơn, dây cương: tools/build_horse.py -> assets-src/ngua-yen.glb; yên theo xương thân, dây cương theo xương đầu
+    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/assets-src/ngua-yen.glb'); new = [o for o in bpy.data.objects if o not in old]
+    do = [o for o in new if o.type == 'MESH' and o.name.split('.')[0] in ('yen', 'cuong')]; assert len(do) == 2, [o.name for o in new]
+    for o in new:
+        if o not in do: bpy.data.objects.remove(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in do: o.select_set(True)
+    bpy.context.view_layer.objects.active = do[0]; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for o in do:
+        k = o.name.split('.')[0]; bpy.context.view_layer.objects.active = o; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .09 if LITE else .42; bpy.ops.object.modifier_apply(modifier='d')
+        o.vertex_groups.new(name='body' if k == 'yen' else 'head').add(list(range(len(o.data.vertices))), 1, 'REPLACE')
+        for i, m in enumerate(list(o.data.materials)): q = m.copy(); q.name = k + '_' + m.name.split('.')[0]; o.data.materials[i] = q  # tách tên để game ẩn riêng yên
+    ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.join()
+    print('XONG yen, tam giac', sum(len(p.vertices) - 2 for p in ob.data.polygons), [m.name for m in ob.data.materials])
 def beast(name):
     c = CFG[name]; ob = load(c['src'], c['tris'], c.get('cut')); name == 'voi' and (drop_howdah(ob), clean_rump(ob)); V = Vector; bones = [('root', V((0, .25, .0)), V((0, .25, .2)), None), ('body', V(c['body'][0]), V(c['body'][1]), 'root'),
         ('neck', V(c['neck'][0]), V(c['neck'][1]), 'body'), ('head', V(c['head'][0]), V(c['head'][1]), 'neck')]
@@ -187,6 +201,7 @@ def beast(name):
         W = N
     bind(ob, rig, W); big = name == 'voi'
     if big: add_howdah(ob)
+    if name == 'ngua': add_saddle(ob)
     def trunk(d, u, k=1): d.update({f't{i}': (k * .12 * S(2 * PI * u - i * .8),) for i in range(3)} if big else {}); return d
     def gait(ph, amp, knee, bob, pitch):
         def f(u):

@@ -39,7 +39,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
     si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
-    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .22, .035 + l * .62] : null },
+    ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .07, .03 + l * .5] : null }, // ngựa ô: đen ánh xanh rất nhẹ
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .8, l * .85] : null },
     choi: { '-1': (h, s, l) => isRed(h, s) ? [220, Math.min(.95, s * 1.4), l * .8] : null }, // sơn chòi đậm hơn để nắng chiều không át thành nâu
     xe: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null }, phao: { '-1': (h, s, l) => isRed(h, s) ? [216, s * .7, l] : null },
@@ -64,11 +64,14 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
   }
   const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
+  const YEN_DEN = { yen_son: [.022, .055, .24], yen_vai: [.016, .032, .13] }; // yên ngựa phe đen: sơn và vải xanh, cùng tông chòi voi
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
     const o = m.clone(), pk = /^choi/.test(m.name) ? 'choi' : name, f = PAINT[pk] && PAINT[pk][side]; o.side = THREE.FrontSide;
+    if (side < 0 && YEN_DEN[m.name]) o.color.setRGB(...YEN_DEN[m.name]);
+    if (m.name === 'ngua') o.roughness = .72; // lông ngựa, không bóng như sơn
     if (f && o.map) o.map = repaint(o.map, f, name === 'si' || name === 'vua' ? name : null);
-    if (opt.lite) { o.metalness = Math.min(o.metalness, .5); if (/^choi/.test(m.name) || name === 'xe' || name === 'phao') o.roughness = 1.4; } o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^choi/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
+    if (opt.lite) { o.metalness = Math.min(o.metalness, .5); if (/^choi/.test(m.name) || name === 'xe' || name === 'phao') o.roughness = 1.4; } o.envMapIntensity = 1.25; if (o.normalScale) o.normalScale.setScalar(1.25); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o[k]) o[k].anisotropy = 8; if (o.map && PAINT[name] && name !== 'co') { o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = GLOW[name] || .05; } if (!opt.lite && name !== 'co') detail(o, /^(choi|yen|cuong)/.test(m.name) ? 'xe' : name); if (FACE[name]) faceOn(o, name, side); return matCache[k] = o;
   }
 
   // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
@@ -92,9 +95,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,fc.rgb,fa);`)
   // Nhìn gần: sợi vải dệt, kim loại gõ búa, viền sáng ngược nắng, gấu áo lấm bụi
   function detail(m, name) {
     // Mỗi loại bề mặt một kiểu nhám: lông ngựa mịn, da voi nhăn, gỗ trơn, vải dệt
-    const skin = VUA ? 'hm*.35' : /^choi/.test(m.name) ? 'hm*.12' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
-    const y0 = M[name].min.toFixed(3); const son = !VUA && (name === 'xe' || name === 'phao' || /^choi/.test(m.name)); // đồ gỗ sơn: xe, pháo, chòi voi
-    m.customProgramCacheKey = () => 'ct' + name + (son ? 's' : '') + (/^choi/.test(m.name) ? 'c' : '');
+    const skin = VUA ? 'hm*.35' : /^(choi|yen|cuong)/.test(m.name) ? 'hm*.12' : { ngua: 'n3(vBP*vec3(260.,70.,110.))*.35', voi: 'n3(vBP*vec3(60.,150.,60.))*1.3', xe: 'hm*.12', phao: 'hm*.12' }[name] || 'wv*.12+n3(vBP*vec3(22.,6.,22.))*6.';
+    const y0 = M[name].min.toFixed(3); const son = !VUA && (name === 'xe' || name === 'phao' || /^(choi|yen|cuong)/.test(m.name)); // đồ gỗ sơn: xe, pháo, chòi voi
+    m.customProgramCacheKey = () => 'ct' + name + (son ? 's' : '') + (/^(choi|yen|cuong)/.test(m.name) ? 'c' : '');
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -103,7 +106,7 @@ float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 float px=length(fwidth(vBP)),nearK=1.-smoothstep(.0025,.009,px),hb=vBP.y-(${y0}),grime=n3(vBP*9.);
-diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : /^choi/.test(m.name) ? '0.' : '.55'});`) // chòi ở trên lưng voi, không dính bụi đất chân quân
+diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.07),(1.-smoothstep(.02,.34,hb+.16*(grime-.5)))*${VUA ? '.18' : /^(choi|yen|cuong)/.test(m.name) ? '0.' : '.55'});`) // chòi ở trên lưng voi, không dính bụi đất chân quân
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat mt=smoothstep(.25,.7,metalnessFactor); roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*.72+.22*(grime-.4),mt),.16,1.);' + (son ? 'roughnessFactor=max(roughnessFactor,mix(.68,.16,mt));' : '')) // sơn và gỗ không loá trắng khi ngược nắng, vẫn nhận ra màu phe
        
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -135,23 +138,234 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     const o = THREE.SkeletonUtils.clone(src.scene), mx = new THREE.AnimationMixer(o); mx.clipAction(sit).play(); mx.setTime(.01); o.updateMatrixWorld(true);
     const hips = o.getObjectByName('hips'), P = hips.getWorldQuaternion(new THREE.Quaternion()), c = sit.clone(); c.name = 'ride';
     for (const [b, sg] of [['thighR', -1], ['thighL', 1]]) {
-      const D = P.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), sg * .62)).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), .55)).multiply(P), q = new THREE.Quaternion();
+      const D = P.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), sg * .74)).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), .55)).multiply(P), q = new THREE.Quaternion();
       for (const t of c.tracks) if (t.name === b + '.quaternion') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i).premultiply(D).toArray(t.values, i); } }
     }
-    const atk = src.animations.find(a => a.name === 'attack'), upper = /^(chest|neck|head|arm|fore|hand)/, leg = t => !upper.test(t.name);
-    if (atk) for (const [n, base] of [['rideAtk', c], ['idleAtk', src.animations.find(a => a.name === 'idle')]]) src.animations.push(new THREE.AnimationClip(n, -1, [...base.tracks.filter(leg).map(t => t.clone().trim(0, atk.duration)), ...atk.tracks.filter(t => upper.test(t.name)).map(t => t.clone())]));
+    // cẳng chân buông xuống bàn đạp thay vì gập ra sau
+    mx.stopAllAction(); mx.clipAction(c).play(); mx.setTime(.01); o.updateMatrixWorld(true);
+    for (const [b, f, sg] of [['shinR', 'footR', -1], ['shinL', 'footL', 1]]) {
+      const n = o.getObjectByName(b), e = o.getObjectByName(f); if (!n || !e) continue;
+      const dir = e.getWorldPosition(new V3()).sub(n.getWorldPosition(new V3())).normalize(), Q = n.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion();
+      const D = Q.clone().invert().multiply(new THREE.Quaternion().setFromUnitVectors(dir, new V3(sg * .12, -1, -.08).normalize())).multiply(Q);
+      for (const t of c.tracks) if (t.name === b + '.quaternion') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(D).toArray(t.values, i); }
+    }
+    const atk = src.animations.find(a => a.name === 'attack'), upper = /^(chest|neck|head|arm|fore|hand)/, leg = t => !upper.test(t.name), cuong = /^(arm|fore|hand)L\b/; // tay trái kỵ sĩ luôn giữ cương, chỉ tay phải chém
+    if (atk) for (const [n, base] of [['rideAtk', c], ['idleAtk', src.animations.find(a => a.name === 'idle')]]) src.animations.push(new THREE.AnimationClip(n, -1, [...base.tracks.filter(t => leg(t) || n === 'rideAtk' && cuong.test(t.name)).map(t => t.clone().trim(0, atk.duration)), ...atk.tracks.filter(t => upper.test(t.name) && !(n === 'rideAtk' && cuong.test(t.name))).map(t => t.clone())]));
     src.animations.push(c); M.rideHip = hips.getWorldPosition(new V3()).y - src.min;
   }
+  // Vạt áo kỵ sĩ: kéo vải ôm sát trục đùi và cẳng chân, chỉ dùng cho người cưỡi, lính đi bộ giữ lưới gốc
+  const rideGeo = new Map();
+  function drape(m) {
+    if (rideGeo.has(m.geometry)) return rideGeo.get(m.geometry);
+    const g = m.geometry.clone(), K = m.skeleton, id = n => K.bones.findIndex(b => b.name === n), at = n => new V3().setFromMatrixPosition(K.boneInverses[id(n)].clone().invert());
+    const L = ['L', 'R'].map(e => ({ b: [id('thigh' + e), id('shin' + e)], J: [at('thigh' + e), at('shin' + e), at('foot' + e)] })), p0 = g.attributes.position, ps = g.attributes.position = new THREE.BufferAttribute(new Float32Array(p0.count * 3), 3), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, inv = m.bindMatrix.clone().invert();
+    const p = new V3(), q = new V3(), c = new V3(), d = new V3(), best = new V3(); let n = 0, vo = 0;
+    // vỏ kiếm: xoay quanh chỗ đeo ở hông cho buông xuôi, không chĩa ngang qua yên
+    const hip = id('hips'), chot = new V3(.301, -.107, -.115), quay = new THREE.Quaternion().setFromUnitVectors(new V3(.09, -.239, -.275).normalize(), new V3(.16, -.86, -.48).normalize());
+    const gom = new Map(), nhom = new Int32Array(ps.count), dich = new Uint8Array(ps.count), bo = new Uint8Array(ps.count);
+    for (let i = 0; i < ps.count; i++) {
+      p.fromBufferAttribute(p0, i); ps.setXYZ(i, p.x, p.y, p.z); const key = p.x.toFixed(4) + ',' + p.y.toFixed(4) + ',' + p.z.toFixed(4); if (!gom.has(key)) gom.set(key, gom.size); nhom[i] = gom.get(key);
+      p.applyMatrix4(m.bindMatrix);
+      if (p.x > .26 && p.y < .22 && p.z < -.10 && si.getX(i) === hip && sw.getX(i) > .98) { p.sub(chot).applyQuaternion(quay).add(chot).applyMatrix4(inv); ps.setXYZ(i, p.x, p.y, p.z); vo++; continue; } q.set(0, 0, 0); let tot = 0;
+      for (const l of L) {
+        let w = 0; for (let j = 0; j < 4; j++) if (l.b.includes(si.getComponent(i, j))) w += sw.getComponent(i, j); if (w < .02) continue;
+        let far = 1e9, doc = 0; for (let k = 0; k < 2; k++) { d.copy(l.J[k + 1]).sub(l.J[k]); c.copy(p).sub(l.J[k]); const u = clamp(c.dot(d) / d.lengthSq(), 0, 1); c.copy(l.J[k]).addScaledVector(d, u); const x = c.distanceTo(p); if (x < far) { far = x; doc = k + u; best.copy(c); } }
+        if (far > .10) { if (doc > .35) bo[nhom[i]] = 1; const to = .10 + (far - .10) * .02; q.addScaledVector(c.copy(p).sub(best), (to / far - 1) * w); tot += w; }
+      }
+      if (tot) { p.add(q).applyMatrix4(inv); ps.setXYZ(i, p.x, p.y, p.z); dich[nhom[i]] = 1; n++; }
+    }
+    // làm mềm phần vải đã kéo và tính lại pháp tuyến, để hết mảng phẳng mép sắc
+    const G = gom.size, X = new Float32Array(G * 3), ix = g.index, N = ix ? ix.count : ps.count, at3 = k => nhom[ix ? ix.getX(k) : k];
+    for (let i = 0; i < ps.count; i++) X.set([ps.getX(i), ps.getY(i), ps.getZ(i)], nhom[i] * 3);
+    for (let lan = 0; lan < 26; lan++) {
+      const S = new Float32Array(G * 3), D = new Float32Array(G);
+      for (let k = 0; k < N; k += 3) for (let e = 0; e < 3; e++) { const a = at3(k + e), b = at3(k + (e + 1) % 3); for (let j = 0; j < 3; j++) { S[a * 3 + j] += X[b * 3 + j]; S[b * 3 + j] += X[a * 3 + j]; } D[a]++; D[b]++; }
+      for (let a = 0; a < G; a++) if (dich[a] && D[a]) for (let j = 0; j < 3; j++) X[a * 3 + j] += (S[a * 3 + j] / D[a] - X[a * 3 + j]) * .5;
+    }
+    const F = new Float32Array(G * 3), no = g.attributes.normal, n1 = new THREE.BufferAttribute(new Float32Array(ps.count * 3), 3);
+    for (let k = 0; k < N; k += 3) { const t = [at3(k), at3(k + 1), at3(k + 2)]; p.fromArray(X, t[0] * 3); q.fromArray(X, t[1] * 3).sub(p); c.fromArray(X, t[2] * 3).sub(p); q.cross(c); for (const a of t) { F[a * 3] += q.x; F[a * 3 + 1] += q.y; F[a * 3 + 2] += q.z; } }
+    for (let i = 0; i < ps.count; i++) { const a = nhom[i]; if (dich[a]) { ps.setXYZ(i, X[a * 3], X[a * 3 + 1], X[a * 3 + 2]); p.fromArray(F, a * 3).normalize(); } else p.fromBufferAttribute(no, i); n1.setXYZ(i, p.x, p.y, p.z); }
+    g.attributes.normal = n1;
+    // vải cũ từ giữa đùi trở xuống đã có vạt áo mới thay: bỏ hẳn, khỏi lòi ra dưới viền
+    const giu = []; for (let k = 0; k < N; k += 3) if (!(bo[at3(k)] && bo[at3(k + 1)] && bo[at3(k + 2)])) for (let e = 0; e < 3; e++) giu.push(ix ? ix.getX(k + e) : k + e);
+    g.userData.cat = (N - giu.length) / 3; g.setIndex(giu);
+    const va = new Float32Array(ps.count); for (let i = 0; i < ps.count; i++) va[i] = dich[nhom[i]]; g.setAttribute('aVai', new THREE.BufferAttribute(va, 1));
+    ps.needsUpdate = true; g.userData.keo = n; g.userData.vo = vo; rideGeo.set(m.geometry, g); return g;
+  }
+  // Lớp lót vạt áo màu nhạt lộ ra khi ngồi xoạc chân: nhuộm về màu phe, giữ nguyên giáp và phần không phải vải
+  // Bản mờ dần của vật liệu: clone() của three.js bỏ mất phần tô màu phe, phải chép tay, nếu không quân đổi màu và phải dựng lại kiểu vẽ
+  function banMo(m) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; return c; }
+  // Gói mẫu ngựa và võ tướng (tools/dong_goi.py)
+  async function moGoi(u) {
+    const f = await fetch(u); if (!f.ok) throw new Error('goi ' + f.status); const b = new Uint8Array(await f.arrayBuffer()), K = 'danh-co-3d'; for (let i = 0; i < b.length; i++) b[i] ^= K.charCodeAt(i % K.length) ^ (i * 7 & 255);
+    const n = new DataView(b.buffer).getUint32(0, true), o = {}; let p = 4 + n; for (const [k, l] of JSON.parse(new TextDecoder().decode(b.subarray(4, p)))) { o[k] = b.slice(p, p + l).buffer; p += l; } return o;
+  }
+  const lotCache = {};
+  function lotMat(m, side) {
+    const k = side + m.uuid; if (lotCache[k]) return lotCache[k];
+    const o = m.clone(), old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.customProgramCacheKey = () => key + 'lot' + side;
+    o.onBeforeCompile = (s, r) => {
+      old.call(o, s, r);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVai;varying float vVai;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvVai=aVai;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vVai;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+float lmx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lmn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)),lot=smoothstep(.4,.9,vVai)*smoothstep(.10,.24,lmx)*(1.-smoothstep(.45,.70,(lmx-lmn)/max(lmx,.001)));
+diffuseColor.rgb=mix(diffuseColor.rgb,${side > 0 ? 'vec3(.34,.022,.016)' : 'vec3(.018,.075,.32)'}*(.55+.6*lmx),lot);`)
+        .replace('#include <lights_physical_fragment>', `float vaiM=smoothstep(.3,.8,vVai)*(1.-smoothstep(.25,.6,metalnessFactor)); // vải: không loá viền sáng, không phản trời
+totalEmissiveRadiance*=1.-.92*max(lot,vaiM); roughnessFactor=mix(roughnessFactor,1.,vaiM); metalnessFactor*=1.-vaiM;
+#include <lights_physical_fragment>
+material.specularColor*=1.-.85*vaiM; material.specularF90*=1.-.85*vaiM;`);
+    };
+    return lotCache[k] = o;
+  }
+  // Vạt áo cưỡi ngựa: mỗi đùi một tấm vải có nếp, ôm từ hông qua gối, gắn theo xương đùi và cẳng chân
+  const vatGeo = new WeakMap(), vatMat = {};
+  function vatAo(m, side) {
+    const K = m.skeleton; let g = vatGeo.get(m.geometry);
+    if (!g) {
+      const id = n => K.bones.findIndex(b => b.name === n), at = n => new V3().setFromMatrixPosition(K.boneInverses[id(n)].clone().invert());
+      const P = [], C = [], I = [], W = [], X = [], nu = 36, nv = 22;
+      for (const e of ['L', 'R']) {
+        const a = at('thigh' + e), b = at('shin' + e), c = at('foot' + e), sx = Math.sign(a.x) || 1, o = P.length / 3, q = new V3();
+        for (let j = 0; j <= nv; j++) {
+          const t = j / nv * 1.5; if (t < 1) q.lerpVectors(a, b, t); else q.lerpVectors(b, c, t - 1);
+          const w = smooth01((t - .8) / .4), f = j / nv;
+          for (let i = 0; i <= nu; i++) {
+            const u = i / nu, g0 = -1.9 + u * 4.1, nep = Math.sin(u * 31 + sx) * .6 + Math.sin(u * 17 + 1.3) * .4, R = .135 + .035 * f + .034 * f * nep;
+            P.push(q.x + sx * Math.cos(g0) * R, q.y - .012 * f * nep, q.z + Math.sin(g0) * R);
+            const vien = j >= nv - 1 || i < 1 || i >= nu; C.push(...(vien ? [1, 0, 0] : [0, 0, 0]));
+            I.push(id('thigh' + e), id('shin' + e), 0, 0); W.push(1 - w, w, 0, 0);
+          }
+        }
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = o + j * (nu + 1) + i, l = k + nu + 1; sx > 0 ? X.push(k, k + 1, l, k + 1, l + 1, l) : X.push(k, l, k + 1, k + 1, l, l + 1); }
+      }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); g.setIndex(X); g.computeVertexNormals(); vatGeo.set(m.geometry, g);
+    }
+    if (!vatMat[side]) {
+      const o = vatMat[side] = new THREE.MeshStandardMaterial({ color: side > 0 ? 0x9c1f16 : 0x1a3170, roughness: .95, metalness: 0, side: THREE.DoubleSide, vertexColors: true, envMapIntensity: .4 });
+      o.customProgramCacheKey = () => 'vatao'; o.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.31,.09),smoothstep(.3,.6,vColor.r));'); };
+    }
+    const v = new THREE.SkinnedMesh(g, vatMat[side]); v.name = 'vat_ao'; v.frustumCulled = false; v.castShadow = v.receiveShadow = !opt.lite; m.parent.add(v); v.bind(K, new THREE.Matrix4()); return v;
+  }
+  const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  // Thế cưỡi của võ tướng: hông trong lòng yên, gối và khuỷu tính theo hai khúc xương để bàn chân đạp đúng bàn đạp, tay trái cầm cương
+  const YEN = { y: 1.365, z: -.09, k: .9 / 1.12 };
+  function rideTuong() {
+    const src = M.tuong, o = THREE.SkeletonUtils.clone(src.scene), B = n => o.getObjectByName(n), W = b => b.getWorldPosition(new V3()), WQ = b => b.getWorldQuaternion(new THREE.Quaternion()); o.updateMatrixWorld(true);
+    // thân trên theo đúng khung đầu của động tác đứng chờ, để tay, kiếm và áo choàng tính ra khớp với lúc chơi
+    for (const t of src.animations.find(a => a.name === 'idle').tracks) { const q = /^(chest|neck|head)\.quaternion$/.exec(t.name); if (q) { const b = B(q[1]), z = b.quaternion.clone(); b.quaternion.fromArray(t.values, 0); (API.lech = API.lech || {})[q[1]] = +(z.angleTo(b.quaternion) * 57.3).toFixed(1); } } o.updateMatrixWorld(true);
+    const H = W(B('hips')), nghi = {}; for (const n of ['footL', 'footR']) nghi[n] = WQ(B(n)); src.hipY = H.y;
+    const xoay = (b, q) => { const P = WQ(b.parent); b.quaternion.premultiply(P.clone().invert().multiply(q).multiply(P)); o.updateMatrixWorld(true); };
+    const huong = (b, den, dich) => xoay(b, new THREE.Quaternion().setFromUnitVectors(W(den).sub(W(b)).normalize(), dich.clone().sub(W(b)).normalize()));
+    const haiKhuc = (a, b, c, dich, cuc) => { a = B(a); b = B(b); c = B(c); const A = W(a), l1 = A.distanceTo(W(b)), l2 = W(b).distanceTo(W(c)), D = dich.clone().sub(A), d = Math.min(D.length(), (l1 + l2) * .995), n = D.normalize(), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), v = cuc.clone().addScaledVector(n, -cuc.dot(n)).normalize(); huong(a, b, A.clone().addScaledVector(n, x).addScaledVector(v, h)); huong(b, c, A.clone().addScaledVector(n, d)); };
+    for (const [x, g] of [['L', 1], ['R', -1]]) {
+      haiKhuc('thigh' + x, 'shin' + x, 'foot' + x, H.clone().add(new V3(g * .285, .838 - YEN.y, -.03 - YEN.z).divideScalar(YEN.k)), new V3(g * .55, .1, 1));
+      const f = B('foot' + x); f.quaternion.copy(WQ(f.parent).invert().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), g * .12)).multiply(nghi['foot' + x])); o.updateMatrixWorld(true);
+      haiKhuc('arm' + x, 'fore' + x, 'hand' + x, H.clone().add(g > 0 ? new V3(.13, .08, .28) : new V3(-.31, .05, .24)), new V3(g * .6, -.6, -.6));
+    }
+    // kiếm dựng đứng, hơi chếch ra trước và ra ngoài, không chạm cổ ngựa
+    { const h = B('handR'), d = new V3(0, 1, 0).applyEuler(new THREE.Euler(SW.x, 0, SW.z)).applyQuaternion(WQ(h)); xoay(h, new THREE.Quaternion().setFromUnitVectors(d.normalize(), new V3(-.3, .88, .36).normalize())); }
+    const cu = B('capeU'), cl = B('capeL'); huong(cu, cl, W(cu).add(new V3(0, -.95, -.2))); const t = W(cl), dn = t.clone().sub(W(cu)).normalize(); xoay(cl, new THREE.Quaternion().setFromUnitVectors(dn, new V3(0, -.3, -.95).normalize()));
+    choangRu(src, o, H);
+    const find = n => src.animations.find(a => a.name === n), idle = find('idle'), atk = find('attack'), giu = ['hips', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'capeU', 'capeL'];
+    const co = (ds, T) => ds.flatMap(n => { const b = B(n), q = b.quaternion.toArray(), r = [new THREE.QuaternionKeyframeTrack(n + '.quaternion', [0, T], [...q, ...q])]; if (n === 'hips') { const p = b.position.toArray(); r.push(new THREE.VectorKeyframeTrack(n + '.position', [0, T], [...p, ...p])); } return r; });
+    const lay = (c, rx) => c.tracks.filter(t => rx.test(t.name)).map(t => t.clone());
+    src.animations.push(new THREE.AnimationClip('ride', -1, [...co(giu, idle.duration), ...lay(idle, /^(chest|neck|head)\./)]), new THREE.AnimationClip('rideAtk', -1, [...co(giu.filter(n => !/^(arm|fore|hand)R$/.test(n)), atk.duration), ...lay(atk, /^(chest|neck|head|armR|foreR|handR)\./)]));
+  }
+  // Áo choàng rủ ôm hai bên mông ngựa: hạ mép ngoài và đuôi áo theo hướng xuống của thế cưỡi; ghi sẵn phần nào là áo choàng, phần nào là da để nhuộm
+  // LUNG: độ cao mặt lưng và mông ngựa đo từ mẫu, hàng z -.25 → -.65, cột |x| 0 → .2
+  const LUNG = [[1.300, 1.296, 1.285, 1.240, 1.160], [1.250, 1.246, 1.235, 1.195, 1.120], [1.232, 1.228, 1.215, 1.180, 1.112], [1.234, 1.230, 1.218, 1.197, 1.148], [1.236, 1.230, 1.219, 1.200, 1.154], [1.235, 1.227, 1.215, 1.195, 1.151], [1.226, 1.219, 1.204, 1.182, 1.133], [1.211, 1.202, 1.188, 1.162, 1.111], [1.189, 1.178, 1.162, 1.131, 1.073]];
+  function lungNgua(x, z) { const a = clamp((-.25 - z) / .05, 0, 7.999), b = clamp(x / .05, 0, 3.999), i = a | 0, j = b | 0, u = a - i, w = b - j; return (LUNG[i][j] * (1 - w) + LUNG[i][j + 1] * w) * (1 - u) + (LUNG[i + 1][j] * (1 - w) + LUNG[i + 1][j + 1] * w) * u; }
+  // NAM: tâm nắm tay trong hệ xương bàn tay; các ngón cuộn quanh tâm này để ôm chuôi kiếm và dây cương
+  const NAM = API.NAM = { x: .038, y: .1 };
+  function choangRu(src, o, H) {
+    const v = new V3(), a = new V3(), b = new V3(), c = new V3(), X = new THREE.Matrix4(), Y = new THREE.Matrix4(), goc = []; o.traverse(m => m.isSkinnedMesh && goc.push(m)); let mi = 0;
+    src.scene.traverse(m => {
+      if (!m.isSkinnedMesh) return; const m2 = goc[mi++], g = m.geometry = m.geometry.clone(), P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, S = g.attributes.skinWeight, ten = m.skeleton.bones.map(b => b.name), n = P.count, vai = new Float32Array(n), da = new Float32Array(n), doi = new Uint8Array(n), key = [];
+      const BM = m2.skeleton.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, m2.skeleton.boneInverses[i]).multiply(m2.bindMatrix));
+      for (let i = 0; i < n; i++) {
+        let l = 0; X.elements.fill(0); for (let k = 0; k < 4; k++) { const w = S.getComponent(i, k), id = I.getComponent(i, k), t = ten[id]; if (/^cape/.test(t)) vai[i] += w; if (/^(hand|head|neck)/.test(t)) da[i] += w; for (let e = 0; e < 16; e++) X.elements[e] += BM[id].elements[e] * w; }
+        v.fromBufferAttribute(P, i); key.push(v.toArray().map(x => Math.round(x * 2e4)).join());
+        for (const t of ['handR', 'handL']) {
+          const id = ten.indexOf(t), g = t === 'handR' ? 1 : -1; let w = 0; for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === id) w += S.getComponent(i, k); if (w < .5) continue;
+          Y.multiplyMatrices(m.skeleton.boneInverses[id], m.bindMatrix); c.copy(v).applyMatrix4(Y); if (c.z < -.056) break; const u = THREE.MathUtils.smoothstep(c.y, .085, .165); if (u <= 0) break;
+          const dx = c.x * g - NAM.x, dy = c.y - NAM.y, r0 = Math.hypot(dx, dy), r = Math.max(.02, r0 * (1 - .42 * u)), q = Math.atan2(dx, dy) + 1.5 * u; c.x = g * (NAM.x + r * Math.sin(q)); c.y = NAM.y + r * Math.cos(q); c.applyMatrix4(Y.invert()); P.setXYZ(i, c.x, c.y, c.z); doi[i] = 1; break;
+        }
+        l = vai[i] * THREE.MathUtils.smoothstep(-v.y, -.12, .06); if (l < .005) continue;
+        // dọc áo: qua cầu yên sau rồi trải theo sống lưng, quá mông thì buông xuống; ngang áo: quá sống lưng thì đổ theo sườn
+        const L = Math.max(0, -.04 - v.y) * YEN.k, ax = Math.abs(v.x) * YEN.k, z = -.28 - Math.min(L, .36) * .97 - Math.max(0, L - .36) * .5, e = Math.max(0, ax - .17), nx = Math.min(ax, .17) + e * .58, day = .016 + .32 * clamp(-v.z - .08, 0, .2);
+        a.set(Math.sign(v.x) * nx, lungNgua(Math.min(ax, .17), z) - e * .8 - Math.max(0, L - .36) * .85 + day, z).sub(b.set(0, YEN.y, YEN.z)).divideScalar(YEN.k).add(H);
+        c.copy(v).applyMatrix4(X); c.lerp(a, l).applyMatrix4(Y.copy(X).invert()); P.setXYZ(i, c.x, c.y, c.z); doi[i] = 1;
+      }
+      const T = new Map(), ix = g.index; for (let i = 0; i < ix.count; i += 3) { const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!q.some(j => doi[j])) continue; a.fromBufferAttribute(P, q[0]); b.fromBufferAttribute(P, q[1]).sub(a); c.fromBufferAttribute(P, q[2]).sub(a); b.cross(c); for (const j of q) { const t = T.get(key[j]); t ? t.add(b) : T.set(key[j], b.clone()); } }
+      for (let i = 0; i < n; i++) if (doi[i] && T.has(key[i])) { v.copy(T.get(key[i])).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+      P.needsUpdate = N.needsUpdate = true; g.setAttribute('aChoang', new THREE.BufferAttribute(vai, 1)); g.setAttribute('aDa', new THREE.BufferAttribute(da, 1));
+    });
+  }
+  // Nhuộm vải theo phe: áo choàng, khăn, ngù mũ của võ tướng; da và đồng giữ nguyên
+  const vaiMat = {};
+  function vaiPhe(m, side) {
+    const k = side + m.uuid; if (vaiMat[k]) return vaiMat[k]; const o = m.clone(); o.side = THREE.DoubleSide; const old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.customProgramCacheKey = () => key + 'vaiphe' + side;
+    o.onBeforeCompile = (s, r) => {
+      old.call(o, s, r);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aChoang,aDa;varying vec2 vVP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvVP=vec2(aChoang,aDa);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vVP;').replace('#include <map_fragment>', `#include <map_fragment>
+float vpM=max(diffuseColor.g,diffuseColor.b),vpS=(diffuseColor.r-vpM)/max(diffuseColor.r,.001),vpN=mix(.36,.64,smoothstep(.2,.6,vVP.y)),vpK=max(smoothstep(.35,.75,vVP.x),smoothstep(vpN,vpN+.1,vpS)*smoothstep(.004,.014,diffuseColor.r));
+diffuseColor.rgb=mix(diffuseColor.rgb,${side > 0 ? 'vec3(1.,.07,.045)' : 'vec3(.07,.21,1.)'}*min(.035+diffuseColor.r*3.,.34),vpK);
+float vpA=smoothstep(.35,.75,vVP.x);`)
+        // áo choàng là vải: không ánh kim, và bỏ vân nổi ở phần vải để mặt vá không loá
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88,vpA);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-vpA;')
+        .replace('#include <normal_fragment_maps>', 'vec3 vpG=normal;\n#include <normal_fragment_maps>\nnormal=normalize(mix(normal,vpG,vpA*.8));');
+    };
+    return vaiMat[k] = o;
+  }
+  // Tấm lót yên theo màu phe: mặt nạ khoanh riêng phần vải, chừa yên da, dây và bàn đạp
+  const lotYen = {};
+  function yenPhe(m, side) {
+    const k = side + m.uuid; if (lotYen[k] || !M.yenMask) return lotYen[k] || m; const o = m.clone(), old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.customProgramCacheKey = () => key + 'lotyen' + side;
+    o.onBeforeCompile = (s, r) => { old.call(o, s, r); s.uniforms.yenMask = { value: M.yenMask }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D yenMask;').replace('#include <map_fragment>', `#include <map_fragment>
+diffuseColor.rgb=mix(diffuseColor.rgb,${side > 0 ? 'vec3(1.,.07,.045)' : 'vec3(.07,.21,1.)'}*min(.03+diffuseColor.r*6.,.32),texture2D(yenMask,vMapUv).r);`); };
+    return lotYen[k] = o;
+  }
+  // Vòng bàn đạp của mẫu xoay dọc sườn và hẹp hơn giày: xoay ngang 90° và nới rộng quanh trục của nó, dây da phía trên xoắn dần theo
+  const daXoay = new WeakSet();
+  function moBanDap(horse) {
+    horse.obj.traverse(m => {
+      if (!m.isSkinnedMesh || daXoay.has(m.geometry)) return; const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, S = g.attributes.skinWeight, ten = m.skeleton.bones.map(b => b.name), v = new V3(), M4 = new THREE.Matrix4(); daXoay.add(g);
+      for (const t of ['stirrup_L', 'stirrup_R']) {
+        const id = ten.indexOf(t); if (id < 0) continue; const A = []; let lo = 1e9, hi = -1e9;
+        for (let i = 0; i < P.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === id) w += S.getComponent(i, k); if (w > .6) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); A.push([i, v.x, v.y, v.z]); lo = Math.min(lo, v.y); } }
+        const V = A.filter(a => a[2] < lo + .11), min = d => Math.min(...V.map(a => a[d])), max = d => Math.max(...V.map(a => a[d])), cx = (min(1) + max(1)) / 2, cz = (min(3) + max(3)) / 2; (API.bandap = API.bandap || {})[t] = { n: A.length, lo, cx, cz };
+        M4.copy(m.bindMatrix).invert();
+        for (const [i, x, y, z] of A) { const u = 1 - THREE.MathUtils.smoothstep(y, lo + .115, lo + .2), q = PI / 2 * u, dx = x - cx, dz = (z - cz) * (1 + .85 * u), c = Math.cos(q), s = Math.sin(q); v.set(cx + dx * c + dz * s, y, cz - dx * s + dz * c).applyMatrix4(M4); P.setXYZ(i, v.x, v.y, v.z); v.fromBufferAttribute(N, i); N.setXYZ(i, v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
+      }
+      P.needsUpdate = N.needsUpdate = true;
+    });
+  }
   function mount(horse, side, k) {
-    const r = actor('linh', side, k); r.lock = 'ride'; play(r, 'ride');
-    horse.g.updateMatrixWorld(true); const b = horse.obj.getObjectByName('body'), s = horse.g.scale.x;
-    r.g.position.set(0, 1.20 - M.rideHip * k / s, -.06); r.g.scale.setScalar(k / s); horse.g.add(r.g); horse.g.updateMatrixWorld(true); b.attach(r.g); return r;
+    moBanDap(horse);
+    horse.obj.traverse(m => { if (m.isMesh) m.material = yenPhe(m.material, side); });
+    const r = actor('tuong', side, k), s = horse.g.scale.x; r.obj.traverse(m => { if (m.isMesh) m.material = vaiPhe(m.material, side); }); sword(r, side, .95); r.lock = 'ride'; play(r, 'ride');
+    horse.g.updateMatrixWorld(true); const b = horse.obj.getObjectByName('body'); r.obj.updateMatrixWorld(true);
+    r.g.position.set(0, YEN.y - (r.obj.position.y + M.tuong.hipY) * k / s, YEN.z); r.g.scale.setScalar(k / s); horse.g.add(r.g); horse.g.updateMatrixWorld(true); b.attach(r.g); return r;
   }
   // Kiếm: lưỡi thép vát cạnh, chắn tay đồng, tua phe
+  // Vải quấn chuôi của mẫu màu đỏ: phe xanh thì đổi phần đỏ sang xanh, giữ nguyên thép và đồng
+  let kiemX; function kiemXanh(m) {
+    if (kiemX) return kiemX; const o = m.clone(), old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.customProgramCacheKey = () => key + 'kiemxanh';
+    o.onBeforeCompile = (s, r) => { old.call(o, s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+float kxM=max(diffuseColor.g,diffuseColor.b),kxS=(diffuseColor.r-kxM)/max(diffuseColor.r,.001);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.21,1.)*diffuseColor.r,smoothstep(.6,.78,kxS));`); };
+    return kiemX = o;
+  }
   let swordParts; function sword(a, side, k) {
-    const h = a.obj.getObjectByName('handR'); if (!h) return; if (!swordParts) { const bl = new THREE.CylinderGeometry(.006, .034, .98, 4, 1).rotateY(PI / 4).scale(1, 1, .26).translate(0, .62, 0), gd = new THREE.CylinderGeometry(.03, .045, .05, 8).scale(2.1, 1, .8).translate(0, .11, 0), gr = new THREE.CylinderGeometry(.017, .019, .22, 8), pm = new THREE.SphereGeometry(.032, 10, 8).translate(0, -.13, 0), ts = new THREE.ConeGeometry(.03, .22, 7).translate(0, -.27, 0); swordParts = { bl: bl.toNonIndexed(), gd, gr, pm, ts }; swordParts.bl.computeVertexNormals(); }
+    const h = a.obj.getObjectByName('handR'); if (!h) return;
+    if (M.kiem && a.obj.getObjectByName('capeU')) { const g = M.kiem.scene.clone(); g.traverse(e => { if (e.isMesh) { e.castShadow = !opt.lite; e.frustumCulled = false; if (side < 0) e.material = kiemXanh(e.material); } }); g.scale.setScalar(k); g.position.set(NAM.x, NAM.y, -.01); g.rotation.x = SW.x; g.rotation.z = SW.z; h.add(g); return; }
+    if (!swordParts) { const bl = new THREE.CylinderGeometry(.006, .034, .98, 4, 1).rotateY(PI / 4).scale(1, 1, .26).translate(0, .62, 0), gd = new THREE.CylinderGeometry(.03, .045, .05, 8).scale(2.1, 1, .8).translate(0, .11, 0), gr = new THREE.CylinderGeometry(.017, .019, .22, 8), pm = new THREE.SphereGeometry(.032, 10, 8).translate(0, -.13, 0), ts = new THREE.ConeGeometry(.03, .22, 7).translate(0, -.27, 0); swordParts = { bl: bl.toNonIndexed(), gd, gr, pm, ts }; swordParts.bl.computeVertexNormals(); }
     const st = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1, roughness: .2, envMapIntensity: 1.8 }), br = new THREE.MeshStandardMaterial({ color: 0xc9963a, metalness: 1, roughness: .32 }), wd = new THREE.MeshStandardMaterial({ color: 0x2a1510, roughness: .7 }), cl = new THREE.MeshStandardMaterial({ color: side > 0 ? 0xb01810 : 0x1c3f80, roughness: .9 }), g = new THREE.Group();
-    for (const [q, m] of [['bl', st], ['gd', br], ['gr', wd], ['pm', br], ['ts', cl]]) { const e = new THREE.Mesh(swordParts[q], m); e.castShadow = !opt.lite; e.frustumCulled = false; g.add(e); } g.scale.setScalar(k); g.position.set(0, .09, 0); g.rotation.x = SW.x; g.rotation.z = SW.z; h.add(g);
+    for (const [q, m] of [['bl', st], ['gd', br], ['gr', wd], ['pm', br], ['ts', cl]]) { const e = new THREE.Mesh(swordParts[q], m); e.castShadow = !opt.lite; e.frustumCulled = false; g.add(e); } g.scale.setScalar(k); g.position.set(...(a.obj.getObjectByName('capeU') ? [NAM.x, NAM.y, -.01] : [0, .09, 0])); g.rotation.x = SW.x; g.rotation.z = SW.z; h.add(g);
   }
   const SW = API.SW = { x: -PI / 2, z: 0 };
   function badge(side, t) { return canvas(256, 256, c => { const w = side > 0; c.translate(128, 128); c.fillStyle = '#b98d3c'; c.beginPath(); c.arc(0, 0, 122, 0, 7); c.fill(); c.fillStyle = w ? '#f3ead6' : '#1a1c26'; c.beginPath(); c.arc(0, 0, 108, 0, 7); c.fill(); c.font = '172px CoVua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = w ? '#2a2119' : '#f3ead6'; c.fillText(GLYPH[side][t - 1], 0, 8); }); }
@@ -181,8 +395,8 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
     const add = (n, k, x = 0, z = 0) => { const a = actor(n, side, k); a.g.position.set(x, 0, z); body.add(a.g); actors.push(a); return a; };
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
     else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) sword(add('si', 1.02), side, .95); else if (t === 3) add('voi', 1.18);
-    else if (t === 4) actors.push(mount(add('ngua', 1.12), side, .9));
-    else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
+    else if (t === 4) actors.push(mount(add('ngua2', 1.12), side, .9));
+    else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82).obj.traverse(m => { if (m.isMesh && /^yen_/.test(m.material.name)) m.visible = false; }); /* ngựa kéo xe không đeo yên */ const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
     else add('linh', 1); if (hid) clay(actors[0], side);
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph(side, sign, false), depthTest: false, transparent: true, fog: false, toneMapped: false })); lab.scale.setScalar(innerWidth < innerHeight ? 1.9 : innerHeight < 500 ? 1.75 : 1.25); lab.position.y = TOP[t] + .5; lab.renderOrder = 10; root.add(lab);
@@ -311,18 +525,19 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: opt.lite && !opt.soft && devicePixelRatio < 2, powerPreference: 'high-performance' });
     R.setPixelRatio(opt.soft ? .6 : Math.min(devicePixelRatio || 1, opt.lite ? opt.pc ? 1 : 1.5 : opt.mid ? 1 : 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !opt.lite; R.shadowMap.type = THREE.PCFShadowMap;
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, cam, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
-    const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'vua', 'si', 'ngua', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
+    const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'vua', 'si', 'ngua', 'ngua2', 'tuong', 'kiem', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
-    await Promise.all([...names.map(k => [k, dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
+    const goi = VUA ? null : moGoi('models/ma.goi' + q);
+    await Promise.all([...names.map(k => [k, k === 'kiem' ? 'models/kiem' : dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = k === 'ngua2' || k === 'tuong' ? await L.parseAsync((await goi)[k], '') : await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
     await Promise.all(names.filter(k => FACE[k]).map(async k => { const t = await new THREE.TextureLoader().loadAsync('tex/mat/' + k + '.webp' + q).catch(() => null); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceTex[k] = t; } })); // thiếu ảnh thì dùng mặt gốc
     if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
-    if (!VUA) makeRide(); initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost(); if (opt.mid) { botAO(); botShadow(); botWater(); }
+    if (!VUA) { const yu = URL.createObjectURL(new Blob([(await goi).yen], { type: 'image/webp' })); M.yenMask = await new THREE.TextureLoader().loadAsync(yu).catch(() => null); URL.revokeObjectURL(yu); if (M.yenMask) M.yenMask.flipY = false; makeRide(); rideTuong(); } initPuffs(); { const e = await ENV.build(ctx); camps = e.camps; fires = e.fires; } initPost(); if (opt.mid) { botAO(); botShadow(); botWater(); }
     const rg = (a, b, c, op = .9) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = .06; m.renderOrder = 2; m.visible = false; scene.add(m); return m; };
     ring = rg(.98, 1.18, 0xffd65a); lastA = rg(.5, .62, 0xfff0c0, .7); lastB = rg(1.0, 1.12, 0xfff0c0, .7); checkRing = rg(1.0, 1.3, 0xff3a24);
     const im = (geo, c, k) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .92, depthWrite: false }), k); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); return m; };
     const dg = new THREE.CircleGeometry(.34, 28), cg = new THREE.RingGeometry(1.0, 1.22, 40); dg.rotateX(-PI / 2); cg.rotateX(-PI / 2); dots = im(dg, 0x8ff08a, 32); caps = im(cg, 0xff5a3c, 20);
-    if (!VUA) { XE.warm(M.xe, woodTex); XE.slice(M.phao, true); XE.slice(M.voi, 'voi'); } API.resize(); return API;
+    if (!VUA) { XE.warm(M.xe, woodTex); XE.slice(M.phao, true); XE.slice(M.voi, 'voi'); for (const t of await Promise.race([XE.go(), new Promise(r => setTimeout(r, 8000, []))])) if (t) R.initTexture(t); /* ảnh gỗ vụn lớn: đưa lên card trước, không thì khựng lúc quân vỡ */ } API.resize(); return API;
   };
   API.resize = function () { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); if (post) { post.C.setSize(w, h, false); } cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); };
   // Khoảng cách để cả bàn cờ (kể cả quân đứng ở mép) nằm trong khung, chừa chỗ cho thanh trên/dưới
@@ -405,7 +620,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     man.lock = null; play(man, 'die', true, .08, 1.5); play(horse, 'attack', true, .08, 1.5); tween(.62, u => { m.set(m0.x + (lx * 1.3 + .9) * pw * u, m0.y * (1 - u) + 1.25 * Math.sin(PI * u), m0.z + lz * 1.3 * pw * u); man.g.rotation.x = -.7 * Math.sin(PI * u); }).then(() => { const w = man.g.getWorldPosition(new V3()); dust(w.x, w.z, 5, .9); snd('giap', { max: .6 }); });
     await wait(.42); play(horse, 'die', true, .18, 1.25); { // ngựa lảo đảo lùi theo hướng bị đánh rồi mới ngã, nằm hẳn trên nền chứ không đè lên quân tấn công
       const w = new V3(), y0 = h.y; tween(.75, u => { const e = ease(u); h.x = h0.x + (lx * 1.25 - .55) * e; h.z = h0.z + lz * 1.25 * e; horse.g.getWorldPosition(w); h.y = y0 + ((wadeY(w.z) - p.y) / BIG - y0) * e; }); } await wait(.75); dust(p.x, p.z, 8, 1.1); orbit.shake = Math.max(orbit.shake, .12); await wait(1.5);
-    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = banMo(o.material); o.castShadow = false; } }); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
   // Pháo bị ăn: nòng sắt nặng rơi khỏi giá, bánh lăn đi, má gỗ và trục rời ra, pháo thủ văng sang bên
   async function wreckGun(v, dx, dz, fling) {
@@ -416,7 +631,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (hunter && cine.on) { camHold = false; angle(new V3(C.x + dx * .8, 0, C.z + dz * .8), dx, dz, hunter, v, { ang: 1.25, d: 5.8, h: 1.4, ly: .7, fov: 46, drift: .12 }); camHold = true; camNext = null; hitStop(.8, .4); wait(1.7).then(() => { camHold = false; const n = camNext; camNext = null; if (n && cine.on) angle(...n); }); }
     const a = v.body.rotation.y, lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a), m = man.g.position, m0 = m.clone(), w = new V3(); play(man, 'die', true, .08, 1.4);
     await tween(.6, u => { m.x = m0.x + (lx * 1.1 + .7) * pw * u; m.z = m0.z + lz * 1.1 * pw * u; man.g.getWorldPosition(w); m.y = (wadeY(w.z) - p.y) / BIG + .7 * Math.sin(PI * u); }); dust(w.x, w.z, 5, .9); snd('giap', { max: .6 }); await wait(2.1);
-    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = banMo(o.material); o.castShadow = false; } }); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
   // Voi bị ăn: loạng choạng, khuỵu chân trước rồi đổ nghiêng nặng nề; tháp gỗ rơi khỏi lưng và vỡ ra
   async function fallVoi(v, dx, dz, fling) {
@@ -426,7 +641,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     tween(.9, u => { const e = 1 - (1 - u) * (1 - u); p.x = x + dx * .55 * pw * e; p.z = z + dz * .55 * pw * e; p.y = wadeY(p.z); }); await wait(.45); dust(p.x, p.z, 6, 1); snd('giam', { gain: .5 }); await wait(.38);
     const T = XE.releaseVoi(v), a = v.body.rotation.y; XE.smash(T, M.voi, T.base || base, scene, { gun: 'voi', at: T.at, dx, dz, power: .55 * pw, lite: opt.lite, tex: woodTex, ground: z => Math.abs(z) < .95 ? -.82 : 0, onHit(q) { if (q.y < -.3) splash(q.x, q.z); else puff(q.x, q.y, q.z, { vx: rr(1), vy: .3, vz: rr(1), drag: 2, d: .7, a: .3, k0: .15, k1: .8, c: 0xc3a781 }); if (hits++ < 6) snd('dat', { gain: .45 }); } });
     await wait(.22); snd('giam'); snd('nga'); ringDust(p.x, p.z, 24, 1.4); dust(p.x + Math.cos(a) * .6, p.z - Math.sin(a) * .6, 12, 1.3); chips(p.x, .1, p.z, 12, .8); orbit.shake = Math.max(orbit.shake, .65); await wait(2.0);
-    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = banMo(o.material); o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
   // Mã bị ăn: ngựa chồm lên hất kỵ sĩ văng khỏi yên, lảo đảo lùi rồi đổ xuống; người rơi riêng, không dính theo lưng ngựa
   async function fallMa(v, dx, dz, fling) {
@@ -438,7 +653,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     await wait(.22); XE.releaseMa(v); rider.lock = null; play(rider, 'die', true, .1, 1.5); snd('dau'); const m = rider.g.position, m0 = m.clone(), q0 = rider.g.quaternion.clone(), q1 = new THREE.Quaternion(), tip = new THREE.Quaternion(), ax = new V3(1, 0, 0), r = new V3();
     tween(.7, u => { m.x = m0.x + (lx * 2.5 + 1.3) * pw * u; m.z = m0.z + lz * 2.5 * pw * u; rider.g.getWorldPosition(r); m.y = m0.y * (1 - u) + (wadeY(r.z) - wadeY(p.z)) / BIG * u + .4 * Math.sin(PI * u); rider.g.quaternion.slerpQuaternions(q0, q1, ease(u)).multiply(tip.setFromAxisAngle(ax, -.75 * Math.sin(PI * u))); }).then(() => { r.y < -.3 ? splash(r.x, r.z) : dust(r.x, r.z, 7, 1); snd('giap', { max: .6 }); snd('nga', { gain: .6 }); });
     await wait(.28); play(horse, 'die', true, .18, 1.2); await wait(.72); horse.g.getWorldPosition(w); snd('nga'); ringDust(w.x, w.z, 16, 1.1); dust(w.x, w.z, 9, 1.1); orbit.shake = Math.max(orbit.shake, .35); await wait(1.6);
-    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(w.x, w.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = banMo(o.material); o.castShadow = false; } }); dust(w.x, w.z, 4, .9); await tween(.6, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
   async function fall(v, dx, dz, fling, lean = 0, up = 1.5 * fling) {
     if (v.cart) return wreck(v, dx, dz, fling); if (v.gun) return wreckGun(v, dx, dz, fling); if (v.tower) return fallVoi(v, dx, dz, fling); if (v.ride) return fallMa(v, dx, dz, fling);
@@ -447,7 +662,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     dust(p.x, p.z, 9, 1.1); chips(p.x, .1, p.z, 6, .5); orbit.shake = Math.max(orbit.shake, .12);
     if (VUA) { await wait(fling ? .1 : .8 / (lean ? 1.7 : 1)); v.body.visible = false; shatter(p.x, fling ? .8 : .5, p.z, v.side, dx, dz); orbit.shake = Math.max(orbit.shake, .35); snd('vo'); await wait(1.2); dying.delete(v); drop(v); return; }
     await wait(fling ? 1.0 : 1.15);
-    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.55, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
+    v.body.traverse(o => { if (o.isMesh && !o.material.transparent) { o.material = banMo(o.material); o.castShadow = false; } }); dust(p.x, p.z, 4, .9); await tween(.55, u => { v.body.traverse(o => { if (o.isMesh) o.material.opacity = 1 - u; }); }); dying.delete(v); drop(v);
   }
   // ---------- Đòn kết liễu riêng từng quân: trả về lời hứa "đối thủ đã ngã xong" ----------
   const snd = (s, o) => API.onSound && API.onSound(VUA && s === 'voi' ? 'da' : VUA && s === 'dau' ? 'va' : s, o), mid = (a, b) => new V3((a.x + b.x) / 2, 0, (a.z + b.z) / 2), hurt = v => v.t === 3 || v.t === 4 ? 'hit' : 'hit2';
@@ -746,9 +961,11 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     if (warmed || !pieces.size) return; warmed = true; const back = [], seen = new Map(), tmp = new THREE.Group();
     for (const o of pieces.values()) {
       if (!VUA && (o.t === 5 || o.t === 6 || o.t === 3) && !seen.has('v' + o.t)) { let b; o.actors[0].obj.traverse(e => { if (e.isMesh && !b) b = e.material; }); seen.set('v' + o.t, 1); tmp.add(XE.prep(o.t === 5 ? M.xe : o.t === 3 ? M.voi : M.phao, o.tower ? o.tower.mat : b, o.t === 3 ? 'voi' : o.t === 6, opt.lite, woodTex)); }
-      o.body.traverse(e => { if (!e.isMesh || e.material.transparent) return; const m = e.material; if (!seen.has(m)) { const c = m.clone(); c.transparent = true; seen.set(m, c); kept.push(c); } back.push([e, m, e.frustumCulled]); });
+      o.body.traverse(e => { if (!e.isMesh || e.material.transparent) return; const m = e.material; if (!seen.has(m)) { const c = banMo(m); seen.set(m, c); kept.push(c); } back.push([e, m, e.frustumCulled]); });
     }
-    scene.add(tmp); API.render(); for (const [e, m] of back) { e.material = seen.get(m); e.frustumCulled = false; } API.render();
+    const dp0 = post && post.dp.enabled; if (post) post.dp.enabled = true; // hiệu ứng mờ hậu cảnh chỉ bật lúc quay cận cảnh: nạp sẵn luôn
+    const an = [slash, shock, ...puffs.slice(0, 3).map(p => p.s)].filter(e => e && !e.visible).map(e => [e, e.frustumCulled]); for (const [e] of an) { e.visible = true; e.frustumCulled = false; } // vệt chém, vòng bụi, khói
+    scene.add(tmp); API.render(); for (const [e, m] of back) { e.material = seen.get(m); e.frustumCulled = false; } API.render(); if (post) post.dp.enabled = dp0; for (const [e, f] of an) { e.visible = false; e.frustumCulled = f; }
     for (const [e, m, f] of back) { e.material = m; e.frustumCulled = f; } tmp.visible = false;
   }
   API.debug = () => ({ gap, R, scene, cam, orbit, pieces, M });

@@ -3,10 +3,13 @@
 set -u; S=~/.hermes/skills/creative/browser-game-prototyping/scripts; out=$1; mkdir -p "$out"; cd "$(dirname "$0")/.."
 ps() { timeout 60 ssh -n gamepc "powershell -NoProfile -ExecutionPolicy Bypass -File webgame-chrome.ps1 $1" | tr -d '\r'; }
 timeout 60 scp -q $S/webgame-chrome.ps1 $S/gamepc-presence.ps1 gamepc: || { echo "không nối được máy nhà"; exit 2; }
-w= t=; trap 'kill $t $w 2>/dev/null; ps stop' EXIT # đặt trước khi mở, để mở lỗi vẫn dọn Chrome
+w= t= mo=
+# Quay xong thì cho máy nhà ngủ lại (Garena và mic Maono giữ máy thức nên Windows không tự ngủ). Chưa mở được Chrome thì không đụng tới, vì có thể máy đang bận việc khác. Còn việc nữa: GIU_THUC=1
+don() { kill $t $w 2>/dev/null; wait $t $w 2>/dev/null; ps stop; [ -n "$mo" ] && [ -z "${GIU_THUC:-}" ] && { sleep 3; ~/.local/bin/gamepc-sleep.sh; echo "cho ngu: $?"; }; }
+trap 'r=$?; don; exit $r' EXIT # đặt trước khi mở, để mở lỗi vẫn dọn Chrome
 r=$(ps start); echo "chrome: $r"; # Máy vừa thức dậy thì lệnh mở có khi treo dù Chrome đã chạy: đã qua bước kiểm FREE mà cổng 9333 đang nghe, bộ canh người dùng đang chạy thì đi tiếp
 case "$r" in *READY*) ;; *FREE*) k=$(timeout 40 ssh -n gamepc "powershell -NoProfile -Command \"if((Get-NetTCPConnection -LocalPort 9333 -State Listen -EA 0) -and ((Get-ScheduledTask WebGameWatch -EA 0).State -eq 'Running')){'MO'}\"" | tr -d '\r'); echo "kiem cong: ${k:-khong}"; [ "$k" = MO ] || exit 3;; *) exit 3;; esac
-python3 -m http.server 8197 --bind 127.0.0.1 -d game >/dev/null 2>&1 & w=$!
+mo=1; python3 -m http.server 8197 --bind 127.0.0.1 -d game >/dev/null 2>&1 & w=$!
 ssh -N -o ExitOnForwardFailure=yes -L 19333:127.0.0.1:9333 -R 8197:127.0.0.1:8197 gamepc & t=$!
 for i in $(seq 20); do curl -s -m 2 http://127.0.0.1:19333/json/version >/dev/null && break; sleep .5; done
 timeout 540 node tools/quay.cjs "$out" "${2:-}"
