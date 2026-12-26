@@ -17,6 +17,8 @@ def nen(p, canh):
     ra += b'\0' * (-len(ra) % 4); j['buffers'] = [{'byteLength': len(ra)}]; J = json.dumps(j, separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4)
     return struct.pack('<4sII', b'glTF', 2, 28 + len(J) + len(ra)) + struct.pack('<I4s', len(J), b'JSON') + J + struct.pack('<I4s', len(ra), b'BIN\0') + ra
 P = [('ngua2', nen(D + '/rieng/ngua2.glb', 2048)), ('tuong', nen(D + '/rieng/tuong.glb', 2048)), ('yen', open(D + '/rieng/yen_mask.webp', 'rb').read())]
-h = json.dumps([[n, len(d)] for n, d in P]).encode(); g = struct.pack('<I', len(h)) + h + b''.join(d for _, d in P)
-g = bytes(c ^ K[i % len(K)] ^ (i * 7 & 255) for i, c in enumerate(g)); open(D + '/ma.goi', 'wb').write(g)
-print('GOI', [(n, len(d)) for n, d in P], len(g))
+def goi(ten, P):
+    h = json.dumps([[n, len(d)] for n, d in P]).encode(); g = struct.pack('<I', len(h)) + h + b''.join(d for _, d in P)
+    g = bytes(c ^ K[i % len(K)] ^ (i * 7 & 255) for i, c in enumerate(g)); open(D + '/' + ten, 'wb').write(g); print('GOI', ten, [(n, len(d)) for n, d in P], len(g))
+goi('ma.goi', P)
+goi('tot.goi', [('tot', nen(D + '/rieng/tot.glb', 2048))]); goi('tot_nhe.goi', [('tot', nen(D + '/rieng/tot_nhe.glb', 512))])

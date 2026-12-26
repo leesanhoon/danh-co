@@ -41,6 +41,13 @@ CFG = {
    shR=(-.225,.02,.43), elR=(-.36,-.01,.19), haR=(-.446,-.115,.0), shL=(.225,.02,.43), elL=(.36,-.01,.19), haL=(.446,-.115,.0),
    hipR=(-.105,.0,-.06), knR=(-.155,-.015,-.49), anR=(-.18,.01,-.83), hipL=(.105,.0,-.06), knL=(.155,-.015,-.49), anL=(.18,.01,-.83),
    weapon=None, cape=lambda v: ao_choang(v)),
+ # Lính bộ (quân Tốt) từ mẫu nông dân 3DLabTools (cấm đăng lại file gốc), nguồn và bản xuất nằm trong thư mục rieng, không commit
+ 'linh_viet': dict(src='nong_dan', rieng=True, keep=42000, scale=1.9, hold=False,
+   hips=(0,.02,.0), chest=(0,.03,.26), neck=(0,.03,.53), head=(0,.02,.60), top=(0,.02,.88),
+   shR=(-.215,.04,.44), elR=(-.365,.05,.20), haR=(-.455,-.05,.05), shL=(.215,.04,.44), elL=(.365,.05,.20), haL=(.455,-.05,.05),
+   hipR=(-.11,.03,-.08), knR=(-.14,.03,-.46), anR=(-.165,.09,-.82), hipL=(.11,.03,-.08), knL=(.14,.03,-.46), anL=(.165,.09,-.82),
+   weapon=None, cuff=.066,
+   belt=lambda v: -.22 < v.x < -.03 and v.y < -.125 and -.55 < v.z < .06),
  # ---- Cờ vua: tượng đá. cut: bỏ đế tròn dưới độ cao này; mirror: lật gương để vũ khí nằm tay phải
  'cv_tot': dict(src='medieval-town-guard', hold=True, cut=-.868, feet=(-.80, ((-.18,-.03),(.18,-.03)), .19),
    hips=(0,.03,-.03), chest=(0,.03,.28), neck=(0,.02,.50), head=(0,.0,.57), top=(0,.0,.84),
@@ -197,6 +204,9 @@ def build(name):
         p = v.co; w = {}
         if c['weapon'] and c['weapon'](p): W.append({'handR': 1.0}); continue
         if c.get('belt') and c['belt'](p): W.append({'hips': 1.0}); continue
+        if c.get('cuff') and abs(p.x) > .25: # gấu tay áo xắn: đi liền với cánh tay trên, không chia cho cẳng tay
+            k = 'R' if p.x < 0 else 'L'; e, h = J['el' + k], J['ha' + k]; t = (p - e).dot(h - e) / (h - e).length_squared
+            if -.1 < t < .5 and (p - e - (h - e) * t).length > c['cuff']: W.append({'arm' + k: 1.0}); continue
         if c.get('cape') and c['cape'](p):
             u = max(0, min(1, (.46 - p.z) / .2)); l = max(0, min(1, (.10 - p.z) / .24)); W.append({'chest': 1 - u + 1e-6, 'capeU': u * (1 - l) + 1e-6, 'capeL': u * l + 1e-6}); continue
         for b, (a, t) in segs.items():
