@@ -8,3 +8,6 @@
   - Khiên: "Thai Rattan Shield (โล่หวาย) Lowpoly By.Po0m" của Po0m, https://sketchfab.com/3d-models/thai-rattan-shield-lowpoly-bypo0m-034ba0986b2e4881a328bb1b771cbee5, CC BY 4.0.
   - Giáo: tách từ "Ancient Historical Weapons Pack (Mauryan Style)" của EqualizerX, https://sketchfab.com/3d-models/ancient-historical-weapons-pack-mauryan-style-a5b8541fcc314d61925a1f435f6c4a1b, CC BY 4.0.
   - Đã sửa: gắn xương và động tác, đổi cỡ, giảm số mặt, nén ảnh, đổi màu áo, cán giáo và mặt trong nón. Ghi công hiện trong mục "Cách chơi".
+- `si.goi`, `si_nhe.goi` (quân Sĩ), đóng gói riêng cho game này:
+  - Người: "Ancient Elder Martial Arts Master", mũ: "Black and Gold East Asian Mandarin Hat", đều của 3DLabTools. Giấy phép cấm đăng lại hoặc tách mẫu ra dùng nơi khác.
+  - Trượng: "Self-defence stick – desto" của Virtual Museums of Małopolska, https://sketchfab.com/3d-models/self-defence-stick-desto-ba47942d8746471b968a46a50774f569, CC0.

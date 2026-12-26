@@ -22,3 +22,4 @@ def goi(ten, P):
     g = bytes(c ^ K[i % len(K)] ^ (i * 7 & 255) for i, c in enumerate(g)); open(D + '/' + ten, 'wb').write(g); print('GOI', ten, [(n, len(d)) for n, d in P], len(g))
 goi('ma.goi', P)
 goi('tot.goi', [('tot', nen(D + '/rieng/tot.glb', 2048))]); goi('tot_nhe.goi', [('tot', nen(D + '/rieng/tot_nhe.glb', 512))])
+goi('si.goi', [('si', nen(D + '/rieng/si.glb', 2048))]); goi('si_nhe.goi', [('si', nen(D + '/rieng/si_nhe.glb', 512))])

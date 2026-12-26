@@ -38,7 +38,6 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
   const PAINT = VUA ? Object.fromEntries(['vua', 'hau', 'tuong', 'ma', 'xe', 'tot'].map(n => ['cv_' + n, { 1: statue(true), '-1': statue(false) }])) : {
     linh: { 1: (h, s, l) => isRed(h, s) ? [4, Math.min(1, s * 1.15), Math.min(.6, l * 1.5)] : null, '-1': (h, s, l) => isRed(h, s) ? [212, s * .8, Math.min(.6, l * 1.4)] : null },
     vua: { 1: (h, s, l) => h > 28 && h < 62 && s > .3 ? [5, .72, l * .56] : null, '-1': (h, s, l) => isRed(h, s) ? [222, s * .5, l * .6] : h > 28 && h < 62 && s > .4 ? [218, s * .3, l * .55] : null },
-    si: { 1: (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [2, .72, l > .6 ? .10 + l * .22 : l * .387] : null, '-1': (h, s, l) => h > 165 && h < 225 && s > .2 || l > .84 || s < .5 && l > .4 ? [218, .42, l > .6 ? .1 + l * .24 : l * .407] : null },
     ngua: { 1: (h, s, l) => h > 8 && h < 45 && s > .25 ? [21, s * .58, l * .74] : null, '-1': (h, s, l) => h < 45 || h > 338 ? [222, s * .07, .03 + l * .5] : null }, // ngựa ô: đen ánh xanh rất nhẹ
     voi: { '-1': (h, s, l) => isRed(h, s) ? [218, s * .8, l * .85] : null },
     choi: { '-1': (h, s, l) => isRed(h, s) ? [220, Math.min(.95, s * 1.4), l * .8] : null }, // sơn chòi đậm hơn để nắng chiều không át thành nâu
@@ -63,7 +62,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
     });
     t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.channel = tex.channel; return t;
   }
-  const matCache = {}, GLOW = { linh: .22, vua: .07, si: .06, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
+  const matCache = {}, GLOW = { linh: .22, vua: .07, phao: .16, xe: .2, voi: .08, ngua: .06, cv_vua: .1, cv_hau: .1, cv_tuong: .1, cv_ma: .1, cv_xe: .1, cv_tot: .1 }; // tự sáng nhẹ để quân không chìm trong bóng
   const YEN_DEN = { yen_son: [.022, .055, .24], yen_vai: [.016, .032, .13] }; // yên ngựa phe đen: sơn và vải xanh, cùng tông chòi voi
   function sideMat(name, side, m) {
     const k = name + side + m.uuid; if (matCache[k]) return matCache[k];
@@ -75,7 +74,7 @@ float a=uMist.x*mix(uMist.y,1.,b)*exp(-max(vFogW.y+.4,0.)*mix(1.5,.5,n))*(.2+.95
   }
 
   // Khuôn mặt nét: ảnh mặt 512px (tools/faces.py) chiếu thẳng từ trước vào mẫu ở tư thế nghỉ. [tâm y, z nhỏ nhất, z lớn nhất]
-  const FACE = { linh: [.62, 0, 1], vua: [.71, 0, 1], si: [.76, 0, 1], cv_vua: [.69, 0, 1], cv_hau: [.73, 0, 1], cv_tuong: [.57, 0, 1], cv_tot: [.62, 0, 1] }, faceTex = {};
+  const FACE = { linh: [.62, 0, 1], vua: [.71, 0, 1], cv_vua: [.69, 0, 1], cv_hau: [.73, 0, 1], cv_tuong: [.57, 0, 1], cv_tot: [.62, 0, 1] }, faceTex = {};
   function faceOn(m, name, side) {
     if (!faceTex[name]) return; const [cy, z0, z1] = FACE[name], old = m.onBeforeCompile, key = 'mat' + name + side + (opt.lite ? 'n' : ''); m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s, r) => {
@@ -196,6 +195,8 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
   // Bản mờ dần của vật liệu: clone() của three.js bỏ mất phần tô màu phe, phải chép tay, nếu không quân đổi màu và phải dựng lại kiểu vẽ
   function banMo(m) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; return c; }
   // Gói mẫu ngựa và võ tướng (tools/dong_goi.py)
+  // Sĩ cầm trượng dài, lăn người thì trượng xuyên thân: né bằng bước chạy
+  function khongLan(g) { const c = g.animations.find(a => a.name === 'run').clone(); c.name = 'roll'; g.animations = g.animations.filter(a => a.name !== 'roll').concat(c); return g; }
   async function moGoi(u) {
     const f = await fetch(u); if (!f.ok) throw new Error('goi ' + f.status); const b = new Uint8Array(await f.arrayBuffer()), K = 'danh-co-3d'; for (let i = 0; i < b.length; i++) b[i] ^= K.charCodeAt(i % K.length) ^ (i * 7 & 255);
     const n = new DataView(b.buffer).getUint32(0, true), o = {}; let p = 4 + n; for (const [k, l] of JSON.parse(new TextDecoder().decode(b.subarray(4, p)))) { o[k] = b.slice(p, p + l).buffer; p += l; } return o;
@@ -219,6 +220,19 @@ diffuseColor.rgb*=mix(1.,.80+.4*n3(vBP*38.),.8*nearK); diffuseColor.rgb=mix(diff
       if (mau) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + mau);
       if (ten === 'tot') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=max(roughnessFactor,.6);metalnessFactor=0.;');
       if (ten === 'giao') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.55,tre);metalnessFactor*=1.-tre;');
+    };
+    return totMat[k] = o;
+  }
+  // Quân Sĩ (tools/si): áo khoác và đai theo màu phe, giữ da, tóc, áo trong, quần, mũ đen, trượng gỗ
+  function siPhe(m, side) {
+    const k = 'si' + side + m.uuid; if (totMat[k]) return totMat[k]; const o = m.clone(), old = m.onBeforeCompile, key = m.customProgramCacheKey(), ten = m.name.split('.')[0]; o.customProgramCacheKey = () => key + 'siv' + ten + side;
+    if (ten === 'mu') o.side = THREE.DoubleSide;
+    if (ten === 'si') o.onBeforeCompile = (s, r) => {
+      old.call(o, s, r);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _vung,_toc;varying vec2 vSi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSi=vec2(_vung,_toc);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSi;').replace('#include <map_fragment>', `#include <map_fragment>
+{vec3 c=diffuseColor.rgb;float sK=smoothstep(1.05,1.25,c.r/max(c.b,.0005))*(1.-smoothstep(2.8,3.4,c.r/max(c.g,.0005)))*vSi.x*mix(1.,1.-smoothstep(.22,.32,c.g),vSi.y);diffuseColor.rgb=mix(c,${side > 0 ? 'vec3(.451,.0137,.008)' : 'vec3(.014,.050,.150)'}*min(c.g*6.,1.6),sK);}`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=max(roughnessFactor,.6);metalnessFactor=0.;');
     };
     return totMat[k] = o;
   }
@@ -416,7 +430,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.21,1.)*diffuseColor.r,smoothstep
     const side = p > 0 ? 1 : -1, hid = UP && Math.abs(p) >= 8, t = hid ? 7 : VUA ? KIND[Math.abs(p)] : Math.abs(p), sign = hid ? 8 : t, root = new THREE.Group(), body = new THREE.Group(), actors = []; root.add(body); body.scale.setScalar(BIG); body.rotation.order = 'YXZ';
     const add = (n, k, x = 0, z = 0) => { const a = actor(n, side, k); a.g.position.set(x, 0, z); body.add(a.g); actors.push(a); return a; };
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
-    else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) sword(add('si', 1.02), side, .95); else if (t === 3) add('voi', 1.18);
+    else if (t === 1) sword(add('vua', 1.12), side, 1.12); else if (t === 2) add('si', 1.02).obj.traverse(m => { if (m.isMesh) m.material = siPhe(m.material, side); }); else if (t === 3) add('voi', 1.18);
     else if (t === 4) actors.push(mount(add('ngua2', 1.12), side, .9));
     else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82).obj.traverse(m => { if (m.isMesh && /^yen_/.test(m.material.name)) m.visible = false; }); /* ngựa kéo xe không đeo yên */ const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
@@ -557,8 +571,8 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, cam, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
     const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'tot', 'vua', 'si', 'ngua', 'ngua2', 'tuong', 'kiem', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
-    const goi = VUA ? null : moGoi('models/ma.goi' + q), goiTot = VUA ? null : moGoi('models/tot' + (opt.lite ? '_nhe' : '') + '.goi' + q);
-    await Promise.all([...names.map(k => [k, k === 'kiem' ? 'models/kiem' : dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = k === 'tot' ? await L.parseAsync((await goiTot).tot, '') : k === 'ngua2' || k === 'tuong' ? await L.parseAsync((await goi)[k], '') : await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
+    const goi = VUA ? null : moGoi('models/ma.goi' + q), goiTot = VUA ? null : moGoi('models/tot' + (opt.lite ? '_nhe' : '') + '.goi' + q), goiSi = VUA ? null : moGoi('models/si' + (opt.lite ? '_nhe' : '') + '.goi' + q);
+    await Promise.all([...names.map(k => [k, k === 'kiem' ? 'models/kiem' : dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = k === 'tot' ? await L.parseAsync((await goiTot).tot, '') : k === 'si' ? khongLan(await L.parseAsync((await goiSi).si, '')) : k === 'ngua2' || k === 'tuong' ? await L.parseAsync((await goi)[k], '') : await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
     await Promise.all(names.filter(k => FACE[k]).map(async k => { const t = await new THREE.TextureLoader().loadAsync('tex/mat/' + k + '.webp' + q).catch(() => null); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceTex[k] = t; } })); // thiếu ảnh thì dùng mặt gốc
     if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);
@@ -712,15 +726,31 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   }
   const NON = [['head', .3, 0, .14, 0]]; // vành nón lá của quân Tốt
   const bA = [], bB = [], gap = { need: 0 };
+  // Giáo của Tốt, trượng của Sĩ: các điểm dọc cán, tính trong hệ của xương tay phải. Mũi vũ khí không được đi quá mặt trước thân đối thủ
+  const VK = { 7: 'giao', 2: 'truong' }, THAN = [['hips', .2], ['chest', .2], ['head', .13, 0, .08, 0]], vkA = [], vT = new V3();
+  function vuKhi(o, out) {
+    out.length = 0; if (VUA || o.still || !VK[o.t]) return out; const a = o.actors[0], h = a.nodes?.handR || a.obj.getObjectByName('handR'); if (!h) return out;
+    if (!a.can) { // hai đầu cán: tìm điểm xa nhất, rồi điểm xa điểm đó nhất
+      const P = []; a.obj.traverse(m => { if (!m.isSkinnedMesh || m.material.name.split('.')[0] !== VK[o.t]) return; const i = m.skeleton.bones.findIndex(b => b.name === 'handR'); if (i < 0) return; const M4 = m.skeleton.boneInverses[i].clone().multiply(m.bindMatrix), g = m.geometry.attributes.position; for (let k = 0; k < g.count; k++) P.push(new V3().fromBufferAttribute(g, k).applyMatrix4(M4)); });
+      if (!P.length) { a.can = []; return out; } const xa = q => P.reduce((m, e) => e.distanceToSquared(q) > m.distanceToSquared(q) ? e : m, P[0]), e0 = xa(P[0]), e1 = xa(e0); a.can = Array.from({ length: 13 }, (_, k) => e0.clone().lerp(e1, k / 12));
+    }
+    for (const c of a.can) out.push(h.localToWorld(vT.copy(c)).clone()); return out;
+  }
+  function chamVuKhi(o, v, x, z, ox, oz) { // cần tách thêm bao nhiêu để vũ khí của o không xuyên thân v (x, z: hướng từ o tới v)
+    let need = 0; const L = vuKhi(o, vkA); if (!L.length || v.t > 2 && v.t !== 7) return 0; const a = v.actors[0]; a.nodes ||= {};
+    for (const [k, r0, lx = 0, ly = 0, lz = 0] of THAN) { const b = a.nodes[k] ||= a.obj.getObjectByName(k); if (!b) continue; b.localToWorld(vT.set(lx, ly, lz)); const bx = vT.x - ox, by = vT.y, bz = vT.z - oz, r = r0 * BIG;
+      for (const p of L) { const ex = bx - p.x, ey = by - p.y, ez = bz - p.z, k1 = ex * x + ez * z, n2 = ex * ex + ey * ey + ez * ez - k1 * k1; if (n2 < r * r) need = Math.max(need, Math.sqrt(r * r - n2) - k1); } }
+    return Math.min(need, 1.7);
+  }
   function apart(d) {
-    const o = hunter, v = foe || [...dying].find(q => q.cart); let need = 0; if (o && v && cine.on && o !== v) {
+    const o = hunter, v = foe || [...dying].find(q => q.cart); let need = 0; gap.vk = 0; if (o && v && cine.on && o !== v) {
       const a = o.root.position, b = v.root.position, ux = b.x - a.x, uz = b.z - a.z, l = Math.hypot(ux, uz); if (l > .4) {
         const x = ux / l, z = uz / l, ox = (v.body.position.x - o.body.position.x), oz = (v.body.position.z - o.body.position.z); balls(o, bA); balls(v, bB);
         for (const p of bA) for (const q of bB) { const ex = q.p.x - ox - p.p.x, ey = q.p.y - p.p.y, ez = q.p.z - oz - p.p.z, r = p.r + q.r, k = ex * x + ez * z, c = r * r - ex * ex - ey * ey - ez * ez; if (c > 0) need = Math.max(need, Math.sqrt(c + k * k) - k); }
-        need = Math.min(need, 3); gap.x = x; gap.z = z;
+        gap.vk = Math.max(chamVuKhi(o, v, x, z, ox, oz), chamVuKhi(v, o, -x, -z, -ox, -oz)); need = Math.min(Math.max(need, gap.vk), 3); gap.x = x; gap.z = z;
       }
     }
-    gap.need = need; gap.s = need > (gap.s || 0) ? (gap.s || 0) + (need - (gap.s || 0)) * Math.min(1, d * 30) : (gap.s || 0) * Math.exp(-d * 4) + need * (1 - Math.exp(-d * 4)); if (gap.s < .002) gap.s = 0;
+    gap.need = need; gap.s = need > (gap.s || 0) ? (gap.s || 0) + (need - (gap.s || 0)) * Math.min(1, d * (gap.vk >= need ? 48 : 30)) : (gap.s || 0) * Math.exp(-d * 4) + need * (1 - Math.exp(-d * 4)); if (gap.s < .002) gap.s = 0;
     for (const q of [...pieces.values(), ...dying, ...(foe ? [foe] : [])]) { const k = q === v ? .6 : q === o ? -.4 : 0; q.body.position.x = k * gap.s * (gap.x || 0); q.body.position.z = k * gap.s * (gap.z || 0); }
   }
   const beast = o => o.t >= 3 && o.t <= 5, tops = o => beast(o) ? 1.75 : 1.5;
@@ -770,7 +800,7 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
       act(o, 'idle', false, .3); act(v, hurt(v), true, .05, .5); angle(mid(p, V), dx, dz, o, v, { ang: .5, d: 6, h: .9, ly: 1.45, fov: 38, drift: .15 }); await wait(.75);
       hitStop(.3, .3); const f = fall(v, -dx, -dz, 0); await wait(1.5); return f;
     },
-    // Sĩ: lăn vào sát, ba nhát kiếm nhanh, nhát cuối hất ngược lên trời
+    // Sĩ: hai đòn quật trượng, lách vòng ra sau, nhảy lên giáng đòn cuối
     async 2(o, v, p, vx, vz, dx, dz) {
       const V = v.root.position; act(v, 'guard', false, .15); act(o, 'guard', false, .12); angle(mid(p, V), dx, dz, o, v, { ang: 1.35, d: 4.3, h: .75, ly: 1.15, cut: false, push: .5 }); await wait(.3);
       act(o, 'attack', true, .08, 2); await wait(.3); cut(o, v, dx, dz, 1.5, .95, .15); await wait(.2);

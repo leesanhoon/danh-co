@@ -48,6 +48,23 @@ CFG = {
    hipR=(-.11,.03,-.08), knR=(-.14,.03,-.46), anR=(-.165,.09,-.82), hipL=(.11,.03,-.08), knL=(.14,.03,-.46), anL=(.165,.09,-.82),
    weapon=None, cuff=.066,
    belt=lambda v: -.22 < v.x < -.03 and v.y < -.125 and -.55 < v.z < .06),
+ # Quân Sĩ từ mẫu võ sư 3DLabTools (cấm đăng lại file gốc), nguồn và bản xuất nằm trong thư mục rieng, không commit
+ 'si_viet': dict(src='vo_su', rieng=True, keep=42000, scale=1.9, hold=False,
+   hips=(0,.0,.0), chest=(0,.01,.28), neck=(0,.04,.54), head=(0,.02,.62), top=(0,.02,.88),
+   shR=(-.205,.045,.45), elR=(-.325,.035,.21), haR=(-.408,-.09,.035), shL=(.205,.045,.45), elL=(.325,.035,.21), haL=(.408,-.09,.035),
+   hipR=(-.11,.0,-.08), knR=(-.144,.034,-.50), anR=(-.162,.074,-.82), hipL=(.11,.0,-.08), knL=(.144,.034,-.50), anL=(.162,.074,-.82),
+   weapon=None, cuff=.050, cuff_t=.62,
+   ranh=lambda z: .176 if z > .40 else .176 + (.40 - z) / .15 * .049 if z > .25 else .225 + (.25 - z) / .20 * .105 if z > .05 else .33,
+   belt=lambda v: -.16 < v.x < .0 and v.y < -.15 and -.42 < v.z < .16,
+   vat=lambda v: -.43 < v.z < .02 and abs(v.x) < .33 and (v.z > -.20 or math.hypot((abs(v.x) - .125) / .115, (v.y - .015) / .125) > 1)),
+ # Quân Tướng từ mẫu chiến binh 3DLabTools (cấm đăng lại file gốc), nguồn và bản xuất nằm trong thư mục rieng, không commit
+ 'tuong_viet': dict(src='chien_binh', rieng=True, keep=48000, scale=1.9, hold=False,
+   hips=(0,-.02,.0), chest=(0,-.02,.28), neck=(0,.03,.53), head=(0,.02,.60), top=(0,.03,.86),
+   shR=(-.215,.01,.45), elR=(-.40,-.035,.275), haR=(-.525,-.135,.135), shL=(.215,.03,.45), elL=(.40,.043,.28), haL=(.545,-.028,.135),
+   hipR=(-.11,-.02,-.08), knR=(-.18,-.015,-.49), anR=(-.235,.0,-.82), hipL=(.11,-.02,-.08), knL=(.18,-.005,-.49), anL=(.235,.03,-.82),
+   weapon=None,
+   ranh=lambda z: .20 if z > .31 else .20 + (.31 - z) / .25 * .23 if z > .06 else .43,
+   vat=lambda v: -.55 < v.z < .02 and abs(v.x) < .36 and (v.z > -.20 or math.hypot((abs(v.x) - .15) / .10, v.y / .12) > 1)),
  # ---- Cờ vua: tượng đá. cut: bỏ đế tròn dưới độ cao này; mirror: lật gương để vũ khí nằm tay phải
  'cv_tot': dict(src='medieval-town-guard', hold=True, cut=-.868, feet=(-.80, ((-.18,-.03),(.18,-.03)), .19),
    hips=(0,.03,-.03), chest=(0,.03,.28), neck=(0,.02,.50), head=(0,.0,.57), top=(0,.0,.84),
@@ -204,9 +221,9 @@ def build(name):
         p = v.co; w = {}
         if c['weapon'] and c['weapon'](p): W.append({'handR': 1.0}); continue
         if c.get('belt') and c['belt'](p): W.append({'hips': 1.0}); continue
-        if c.get('cuff') and abs(p.x) > .25: # gấu tay áo xắn: đi liền với cánh tay trên, không chia cho cẳng tay
+        if c.get('cuff') and abs(p.x) > (max(.225, c['ranh'](p.z)) if c.get('ranh') else .25): # gấu tay áo xắn: đi liền với cánh tay trên, không chia cho cẳng tay
             k = 'R' if p.x < 0 else 'L'; e, h = J['el' + k], J['ha' + k]; t = (p - e).dot(h - e) / (h - e).length_squared
-            if -.1 < t < .5 and (p - e - (h - e) * t).length > c['cuff']: W.append({'arm' + k: 1.0}); continue
+            if -.1 < t < c.get('cuff_t', .5) and (p - e - (h - e) * t).length > c['cuff']: W.append({'arm' + k: 1.0}); continue
         if c.get('cape') and c['cape'](p):
             u = max(0, min(1, (.46 - p.z) / .2)); l = max(0, min(1, (.10 - p.z) / .24)); W.append({'chest': 1 - u + 1e-6, 'capeU': u * (1 - l) + 1e-6, 'capeL': u * l + 1e-6}); continue
         for b, (a, t) in segs.items():
@@ -216,12 +233,16 @@ def build(name):
             if b.startswith(('arm', 'fore', 'hand')):
                 # chỉ nhận đỉnh nằm ngoài đường nối vai - hông
                 lim = abs(J['sh' + s].x - mid) * (.86 if p.z > J['el' + s].z else 1.12)
+                if c.get('ranh'): lim = c['ranh'](p.z)
                 if abs(p.x - mid) < lim: continue
                 d *= .8
             if b.startswith(('thigh', 'shin', 'foot')) and p.z > J['hip' + s].z + .06: continue
             if b in ('hips', 'chest'): d *= .62
             if b == 'hips' and p.z < J['knR'].z + .08: continue
             w[b] = 1 / max(d, .012) ** 5
+        if c.get('vat') and c['vat'](p):
+            k = 'R' if p.x < 0 else 'L'; u = max(0, min(1, (-.04 - p.z) / .36)) * .55; m = max(0, min(1, .5 + abs(p.x) / .12)); o = 'L' if k == 'R' else 'R'
+            w = {'hips': 1 - u + 1e-6, 'thigh' + k: u * m + 1e-6, 'thigh' + o: u * (1 - m) + 1e-6}
         if not w: w = {'hips': 1}
         W.append(w)
     # làm mượt qua cạnh
