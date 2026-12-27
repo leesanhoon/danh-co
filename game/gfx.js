@@ -1042,7 +1042,22 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   const botGrass = once(() => { if (opt.lite || !ENV.grass) return false; ENV.grass.count = ENV.grass.count * .35 | 0; });
   const sharp = lo => { const k = R.getPixelRatio(); if (k <= lo + .01) return false; R.setPixelRatio(Math.max(lo, k > 1.01 ? 1 : k * .82)); API.resize(); return true; };
   API.quality = () => botAO() || sharp(1) || botShadow() || botWater() || botGrass() || sharp(opt.lite ? .55 : .75);
-  API.render = () => { if (post) post.C.render(); else R.render(scene, cam); };
+  API.render = () => { if (post) post.C.render(); else R.render(scene, cam); if (anhMo.length && ++khungVe % 120 === 0) traAnh(); };
+  // Ảnh đã nằm trên card thì bản giải nén trong RAM là thừa (khoảng 0,7 GB): đóng bớt. Giữ lại ảnh chưa lên card và ảnh màu gốc còn phải nhuộm cho phe chưa có quân
+  let khungVe = 0; API.traAnh = traAnh; function traAnh() {
+    const dung = new Map(), goc = new Map(), P = R.properties; if (!P) return;
+    const xem = m => { for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) (dung.get(t.image) || dung.set(t.image, new Set()).get(t.image)).add(t); } };
+    const di = (o, f) => o.traverse(e => { for (const m of [].concat(e.material || [])) f(m); });
+    di(scene, xem); for (const k in matCache) xem(matCache[k]); const dangVe = new Set(); for (const T of dung.values()) for (const t of T) dangVe.add(t);
+    const daNhuom = new Set(Object.keys(matCache).map(k => k.slice(-37 - (k.at(-38) === '-' ? 1 : 0)))); // đuôi khoá: phe + uuid (36 ký tự); phân biệt 1 với -1
+    for (const n in M) if (M[n] && M[n].scene) di(M[n].scene, m => { xem(m); if (!ENV.models.includes(n) && m.map && m.map.image) { const du = daNhuom.has('1' + m.uuid) && daNhuom.has('-1' + m.uuid); goc.set(m.map.image, (goc.get(m.map.image) ?? true) && du); } });
+    for (let i = anhMo.length; i--;) {
+      const b = anhMo[i].deref(); if (!b) { anhMo.splice(i, 1); continue; }
+      const T = dung.get(b); if (!T || goc.has(b) && !goc.get(b)) continue;
+      const len = t => { const q = P.get(t); return q.__webglTexture && q.__version === t.version; };
+      if ([...T].every(t => len(t) || goc.get(b) && !dangVe.has(t))) { b.close(); anhMo.splice(i, 1); }
+    }
+  }
   API.info = () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, pieces: pieces.size, busy: tweens.length });
   // Vẽ trước một lần mọi kiểu vẽ chỉ xuất hiện khi quân ngã, để giữa trận không bị khựng
   let warmed = false; const kept = [];
