@@ -384,6 +384,19 @@ float vpA=smoothstep(.35,.75,vVP.x);`)
   }
   // Tấm lót yên theo màu phe: mặt nạ khoanh riêng phần vải, chừa yên da, dây và bàn đạp
   const lotYen = {};
+  // Ngựa kéo xe: cùng mẫu với ngựa của Mã, bỏ bàn đạp (không ai cưỡi), yên nhuộm màu phe thành tấm đệm kéo
+  const luoiKeo = new Map(); function keoXe(a, side) {
+    a.obj.traverse(o => {
+      if (!o.isSkinnedMesh) return; const g = o.geometry;
+      if (!luoiKeo.has(g)) {
+        const bo = new Set(o.skeleton.bones.map((b, i) => /^stirrup/.test(b.name) ? i : -1).filter(i => i >= 0)), J = g.attributes.skinIndex, W = g.attributes.skinWeight, I = g.index, ra = [];
+        const la = v => { let t = 0; for (let k = 0; k < 4; k++) if (bo.has(J.getComponent(v, k))) t += W.getComponent(v, k); return t > .5; };
+        for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!t.some(la)) ra.push(...t); }
+        const n = g.clone(); n.setIndex(ra); luoiKeo.set(g, n);
+      }
+      o.geometry = luoiKeo.get(g); o.material = yenPhe(o.material, side);
+    }); return a;
+  }
   function yenPhe(m, side) {
     const k = side + m.uuid; if (lotYen[k] || !M.yenMask) return lotYen[k] || m; const o = m.clone(), old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.customProgramCacheKey = () => key + 'lotyen' + side;
     o.onBeforeCompile = (s, r) => { old.call(o, s, r); s.uniforms.yenMask = { value: M.yenMask }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D yenMask;').replace('#include <map_fragment>', `#include <map_fragment>
@@ -457,7 +470,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.21,1.)*diffuseColor.r,smoothstep
     if (VUA) add(...{ 1: ['cv_vua', 1.14], 2: ['cv_hau', 1.08], 8: ['cv_tuong', 1.08], 4: ['cv_ma', 1.18], 3: ['cv_xe', 1.06], 7: ['cv_tot', .92] }[t]);
     else if (t === 1) add('vua', 1.12).obj.traverse(m => { if (m.isMesh) m.material = vuaPhe(m.material, side); }); else if (t === 2) add('si', 1.02).obj.traverse(m => { if (m.isMesh) m.material = siPhe(m.material, side); }); else if (t === 3) add('voi', 1.18);
     else if (t === 4) actors.push(mount(add('ngua2', 1.12), side, .9));
-    else if (t === 5) { add('xe', 1, 0, .2); add('ngua', .92, 0, .82).obj.traverse(m => { if (m.isMesh && /^yen_/.test(m.material.name)) m.visible = false; }); /* ngựa kéo xe không đeo yên */ const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
+    else if (t === 5) { add('xe', 1, 0, .2); keoXe(add('ngua2', 1.02, 0, .9), side); const d = actor('linh', side, .82); d.lock = 'idle'; d.g.position.set(0, .72, -.75); body.add(d.g); actors.push(d); }
     else if (t === 6) { add('phao', .92, 0, .12); add('linh', .92, .78, -.55); }
     else if (hid) clay(add('linh', 1), side);
     else add('tot', 1).obj.traverse(m => { if (!m.isMesh) return; if (m.material.name === 'giao') docGiao(m.geometry); m.material = totPhe(m.material, side); });
@@ -594,11 +607,11 @@ c+=(fract(sin(dot(uv*913.7+time,vec2(12.9,78.2)))*43758.5)-.5)*.012;o=vec4(pow(c
   API.init = async function (cv, o, onProgress) {
     opt = o || {}; R = new THREE.WebGLRenderer({ canvas: cv, antialias: opt.lite && !opt.soft && devicePixelRatio < 2, powerPreference: 'high-performance' });
     R.setPixelRatio(opt.soft ? .6 : Math.min(devicePixelRatio || 1, opt.lite ? opt.pc ? 1 : 1.5 : opt.mid ? 1 : 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !opt.lite; R.shadowMap.type = THREE.PCFShadowMap;
-    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const L = new THREE.GLTFLoader(), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, cam, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
-    const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'tot', 'vua', 'si', 'ngua', 'ngua2', 'tuong', 'kiem', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
+    scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .3, 420); const nenKtx = new THREE.KTX2Loader().setTranscoderPath('vendor/basis/').setWorkerLimit(2).detectSupport(R), L = new THREE.GLTFLoader().setKTX2Loader(nenKtx), dir = opt.lite ? 'models/nhe/' : 'models/', q = opt.v ? '?v=' + opt.v : '', ctx = { scene, cam, R, opt, q, G, M, scatter, army }; sun = await ENV.light(ctx);
+    const names = VUA ? ['cv_vua', 'cv_hau', 'cv_tuong', 'cv_ma', 'cv_xe', 'cv_tot'] : ['linh', 'tot', 'vua', 'si', 'ngua2', 'tuong', 'kiem', 'voi', 'xe', 'phao'], bg = ENV.models, more = opt.lite || VUA ? [] : [['doi', 'models/nhe/linh']];
     let n = 0; const all = names.length + bg.length + more.length;
     const goi = VUA ? null : moGoi('models/ma.goi' + q), goiTot = VUA ? null : moGoi('models/tot' + (opt.lite ? '_nhe' : '') + '.goi' + q), goiVua = VUA ? null : moGoi('models/vua' + (opt.lite ? '_nhe' : '') + '.goi' + q), goiSi = VUA ? null : moGoi('models/si' + (opt.lite ? '_nhe' : '') + '.goi' + q);
-    await Promise.all([...names.map(k => [k, k === 'kiem' ? 'models/kiem' : dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = k === 'tot' ? await L.parseAsync((await goiTot).tot, '') : k === 'si' ? khongLan(await L.parseAsync((await goiSi).si, '')) : k === 'vua' ? rauDay(khongLan(await L.parseAsync((await goiVua).vua, ''))) : k === 'ngua2' || k === 'tuong' ? await L.parseAsync((await goi)[k], '') : await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); }));
+    await Promise.all([...names.map(k => [k, k === 'kiem' ? 'models/kiem' : dir + k]), ...bg.map(k => [k, (opt.lite ? 'models/canh2/nhe/' : 'models/canh2/') + k]), ...more].map(async ([k, u]) => { const g = k === 'tot' ? await L.parseAsync((await goiTot).tot, '') : k === 'si' ? khongLan(await L.parseAsync((await goiSi).si, '')) : k === 'vua' ? rauDay(khongLan(await L.parseAsync((await goiVua).vua, ''))) : k === 'ngua2' || k === 'tuong' ? await L.parseAsync((await goi)[k], '') : await L.loadAsync(u + '.glb' + q); g.scene.updateMatrixWorld(true); g.min = new THREE.Box3().setFromObject(g.scene).min.y; M[k] = g; onProgress && onProgress(++n / all); })); nenKtx.dispose();
     await Promise.all(names.filter(k => FACE[k]).map(async k => { const t = await new THREE.TextureLoader().loadAsync('tex/mat/' + k + '.webp' + q).catch(() => null); if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceTex[k] = t; } })); // thiếu ảnh thì dùng mặt gốc
     if (document.fonts) await Promise.all([document.fonts.load(VUA ? '40px CoVua' : '700 40px CoTuong', VUA ? '♚' : '帥楚'), UP && document.fonts.load('800 40px "Be Vietnam Pro"', '?')]).catch(() => { });
     M.discGeo = new THREE.CylinderGeometry(1.02, 1.08, .4, 40); M.discMat = new THREE.MeshStandardMaterial({ color: 0xc08a4c, roughness: .6 }); M.discTop = new THREE.CircleGeometry(1, 40);

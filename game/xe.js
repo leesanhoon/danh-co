@@ -109,7 +109,7 @@
   function setup(o, lite) {
     const [cart, horse, man] = o.actors, find = (a, n) => a.obj.getObjectByName(n); cart.acts = {}; const c = o.cart = { cart, horse, man, c0: cart.g.position.clone(), h0: horse.g.position.clone(), m0: man.g.position.clone(), wF: find(cart, 'wF'), wB: find(cart, 'wB'), hand: find(man, 'handL'), head: find(horse, 'head'), last: null, sp: 0, run: 0, pitch: 0, vp: 0, roll: 0, vr: 0, up: 0, vu: 0, yaw: 0, hy: 0, cy: 0, slack: 1, loose: false };
     cart.g.updateWorldMatrix(true, false); cart.g.updateMatrixWorld(true); { const inv = cart.g.matrixWorld.clone().invert(), l = []; cart.obj.traverse(e => { if (e.isMesh) l.push(e); }); l.forEach(e => trim(e, inv)); }
-    c.one = find(cart, 'banh'); c.ax = c.one ? .98 : .65; c.neck = find(horse, 'neck'); c.shafts = (c.one ? [] : [-1, 1]).map(() => { const e = new THREE.Mesh(shaftG, woodM); e.castShadow = !lite; e.frustumCulled = false; o.body.add(e); return e; }); c.strap = rope(leather); if (!c.one) o.body.add(c.strap);
+    c.one = find(cart, 'banh'); c.ax = c.one ? .98 : .65; c.neck = find(horse, 'neck') || find(horse, 'neck_01'); c.mom = find(horse, 'mouth_socket'); c.shafts = (c.one ? [] : [-1, 1]).map(() => { const e = new THREE.Mesh(shaftG, woodM); e.castShadow = !lite; e.frustumCulled = false; o.body.add(e); return e; }); c.strap = rope(leather); if (!c.one) o.body.add(c.strap);
     c.reins = [-1, 1].map(s => { const e = rope(leather); e.castShadow = !lite; o.body.add(e); return e; });
   }
   function drive(o, d, big, wade) {
@@ -132,7 +132,7 @@
     // dây cương: chùng khi đứng, căng khi chạy
     c.slack += ((s > 1 ? .12 : .8) - c.slack) * Math.min(1, d * 5); const W = o.body; if (!W.visible) return; c.hand.getWorldPosition(A); W.worldToLocal(A);
     c.reins.forEach((e, i) => {
-      const sg = i ? 1 : -1; B.set(sg * .075, .287, .036); c.head.localToWorld(B); W.worldToLocal(B); const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .3 + .02 * n * Math.sin(c.run * 6 + i);
+      const sg = i ? 1 : -1; if (c.mom) { c.mom.getWorldPosition(B); W.worldToLocal(B); B.x += sg * .07; } else { B.set(sg * .075, .287, .036); c.head.localToWorld(B); W.worldToLocal(B); } const ps = e.geometry.attributes.position, nn = e.geometry.attributes.normal, sag = c.slack * .3 + .02 * n * Math.sin(c.run * 6 + i);
       for (let k = 0; k <= N; k++) { const u = k / N; C.lerpVectors(A, B, u); C.y -= sag * 4 * u * (1 - u); C.x += sg * .2 * Math.sin(Math.PI * u); for (let j = 0; j < M; j++) { const a = j / M * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); ps.setXYZ(k * M + j, C.x + x * .013, C.y + y * .013, C.z); nn.setXYZ(k * M + j, x, y, 0); } } ps.needsUpdate = nn.needsUpdate = true;
     });
   }
