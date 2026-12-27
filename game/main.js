@@ -168,9 +168,12 @@
   window.game = { get state() { return { mode, me, side: pos.side, moves: moves.slice(), over, busy, ready, code: net && net.code, fen: pos.fen(), sel, tg }; }, legal: () => pos.legal(), tapSq: s => tap(...G.at(s)), at: s => G.at(s), perform, step: n => { for (let i = 0; i < n; i++) G.step(1 / 60); }, draw: () => G.render(), S, err: null, get may() { return { GPU, TIER, AUTO, fps }; } };
   if (Q.has('noscene')) { cho(); show('load', false); show('home', true); if (Q.get('screen')) { show('title', false); show(Q.get('screen'), true); mode = 'may'; hud(); $('endT').textContent = 'Bạn thắng!'; $('endW').textContent = WHY.chieubi; settings(); } return; }
   const safe = f => (...a) => { try { f(...a); } catch (e) { console.warn('âm thanh', e); } }; G.onSound = safe((n, o) => SFX.play(n, o)); G.onMood = safe(m => SFX.mood(m)); G.onCaption = caption; G.onCine = v => { film = v; document.body.classList.toggle('film', v); hud(); }; G.onStep = safe((t, d) => SFX.steps(t, d));
+  // Card đồ hoạ ngắt giữa chừng (thường do máy cạn bộ nhớ): báo cho người chơi, lần sau mở bản nhẹ hơn. Lúc rời trang thì game tự ngắt, không tính
+  let roi = false; addEventListener('pagehide', () => { roi = true; });
+  cv.addEventListener('webglcontextlost', () => { if (roi) return; if (AUTO && TIER && may.max >= TIER) { may.max = TIER - 1; save('.may', may); } cho(); toast('Máy đang thiếu bộ nhớ nên mất hình 3D. Hãy đóng bớt ứng dụng, tắt hẳn trình duyệt rồi mở lại', true, 600000); });
   G.init(cv, { lite: LITE, mid: TIER === 1, pc: !PHONE, soft: SOFT && AUTO, v: ver }, p => { $('loadB').style.transform = `scaleX(${p})`; $('choS').textContent = p < 1 ? `Đang tải hình ${Math.round(p * 100)}%` : 'Đang dựng bàn cờ, sắp xong'; }).then(async () => {
     ready = true; settings(); show('soft', SOFT && AUTO); layout(); home(); if (!manual) { await painted(); G.step(1 / 60); G.render(); await painted(); } cho(); requestAnimationFrame(loop);
     const c = (Q.get('phong') || '').toUpperCase(); if (!c) return; const r = load('.phong', {}); if (r.code === c && r.token) return connect({ t: 'join', code: c, token: r.token, name: S.name });
     joinCode = c; goMode = 'mang'; show('home', false); show('setup', true); $('setT').textContent = 'Bạn được mời vào trận'; show('fLevel', false); show('fSide', false); show('fName', true); $('start').textContent = 'Vào phòng ' + c; opts();
-  }).catch(e => { window.game.err = String(e); cho(); $('loadT').textContent = 'Không tải được hình 3D. Hãy tải lại trang hoặc đổi trình duyệt.'; console.error(e); });
+  }).catch(e => { window.game.err = String(e); cho(); $('loadT').textContent = 'Không tải được hình 3D. Hãy tắt hẳn trình duyệt rồi mở lại, hoặc đổi trình duyệt.'; console.error(e); });
 })();

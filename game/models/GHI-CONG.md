@@ -11,3 +11,8 @@
 - `si.goi`, `si_nhe.goi` (quân Sĩ), đóng gói riêng cho game này:
   - Người: "Ancient Elder Martial Arts Master", mũ: "Black and Gold East Asian Mandarin Hat", đều của 3DLabTools. Giấy phép cấm đăng lại hoặc tách mẫu ra dùng nơi khác.
   - Trượng: "Self-defence stick – desto" của Virtual Museums of Małopolska, https://sketchfab.com/3d-models/self-defence-stick-desto-ba47942d8746471b968a46a50774f569, CC0.
+- `vua.goi`, `vua_nhe.goi` (quân Tướng), đóng gói riêng cho game này:
+  - Người: "Ancient Vietnamese Warrior" của 3DLabTools. Giấy phép cấm đăng lại hoặc tách mẫu ra dùng nơi khác.
+  - Râu: "moustache and beard hair mesh" của Tan, https://sketchfab.com/3d-models/moustache-and-beard-hair-mesh-3cc4d217e7174fd29dd23203d37c6138, CC BY 4.0.
+  - Kiếm: "Chinese Sword Jian" của leeeck, https://sketchfab.com/3d-models/chinese-sword-jian-2682618468cd4addae5ce961d7f1e00b, CC BY 4.0.
+  - Đã sửa: gắn xương và động tác, đổi cỡ, giảm số mặt, nén ảnh, đổi màu vải và tóc, kéo dài râu. Ghi công hiện trong mục "Cách chơi".

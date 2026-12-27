@@ -5,12 +5,13 @@ import io, json, os, struct
 from PIL import Image
 D = os.path.join(os.path.dirname(__file__), '..', 'game', 'models'); K = b'danh-co-3d'
 def nen(p, canh):
-    b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; anh = {i['bufferView']: i for i in j.get('images', []) if 'bufferView' in i}; ra = b''
+    b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]; anh = {i['bufferView']: i for i in j.get('images', []) if 'bufferView' in i}; ra = b''; co = {}
     for k, v in enumerate(j['bufferViews']):
         o = v.get('byteOffset', 0); d = B[o:o + v['byteLength']]
         if k in anh:
             im = Image.open(io.BytesIO(d)); im = im.convert('RGBA' if 'A' in im.getbands() else 'RGB'); im.thumbnail((canh, canh), Image.LANCZOS); f = io.BytesIO(); im.save(f, 'WEBP', quality=88, method=6); d = f.getvalue(); anh[k]['mimeType'] = 'image/webp'
-        ra += b'\0' * (-len(ra) % 4); v['byteOffset'] = len(ra); v['byteLength'] = len(d); ra += d
+        if k in anh and d in co: v['byteOffset'] = co[d]; v['byteLength'] = len(d); continue  # ảnh trùng: trỏ chung một chỗ
+        ra += b'\0' * (-len(ra) % 4); co[d] = len(ra); v['byteOffset'] = len(ra); v['byteLength'] = len(d); ra += d
     for t in j.get('textures', []):
         if 'source' in t: t.setdefault('extensions', {})['EXT_texture_webp'] = {'source': t.pop('source')}
     for x in ('extensionsUsed', 'extensionsRequired'): j[x] = sorted(set(j.get(x, [])) | {'EXT_texture_webp'})
@@ -23,3 +24,4 @@ def goi(ten, P):
 goi('ma.goi', P)
 goi('tot.goi', [('tot', nen(D + '/rieng/tot.glb', 2048))]); goi('tot_nhe.goi', [('tot', nen(D + '/rieng/tot_nhe.glb', 512))])
 goi('si.goi', [('si', nen(D + '/rieng/si.glb', 2048))]); goi('si_nhe.goi', [('si', nen(D + '/rieng/si_nhe.glb', 512))])
+goi('vua.goi', [('vua', nen(D + '/rieng/vua.glb', 2048))]); goi('vua_nhe.goi', [('vua', nen(D + '/rieng/vua_nhe.glb', 512))])
