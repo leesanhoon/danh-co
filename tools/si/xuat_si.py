@@ -68,7 +68,7 @@ for L, xg, ten_ in ((N, 'head', 'mu'), (G, 'handR', 'truong')):
         for sl in q.material_slots: sl.material.name = ten_
 NHE = bool(os.environ.get('NHE')); RA = D + ('/rig/si_nhe.glb' if NHE else '/rig/si.glb')
 # số mặt: bản thường giữ dáng khi quay cận, bản nhẹ ngang lính cũ để máy yếu chạy được
-for q, dich in ((o, 5000 if NHE else 24000), *((q, 420 if NHE else 3000) for q in N), *((q, 160 if NHE else 900) for q in G)):
+for q, dich in ((o, 5000 if NHE else 24000), *((q, 3000) for q in N), *((q, 160 if NHE else 900) for q in G)):
     n_ = sum(len(p.vertices) - 2 for p in q.data.polygons)
     if n_ <= dich: continue
     # hàn đỉnh trùng ở đường nối UV, không thì giảm mặt làm hở lưới
